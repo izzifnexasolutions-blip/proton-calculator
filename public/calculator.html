@@ -972,9 +972,9 @@ var CAR_MODELS = [
    variants:[
      {name:"1.5 Lite",                  otr:61759.80, ins:1959.80},
      {name:"1.5 Prime",                 otr:64842.50, ins:2042.50},
-     {name:"Premium 1.5T i-GT DCT",    otr:82660,  ins:2860},
-     {name:"Flagship 1.5T i-GT DCT",   otr:92950,  ins:3150},
-     {name:"Flagship X 1.5T i-GT DCT", otr:98100,  ins:3300}]},
+     // New keys keep media from the retired turbo variants off the RS cards.
+     {name:"RS 1.5TD Premium",          otr:83800,  ins:3000, storageKey:5},
+     {name:"RS 1.5TD Sportline",        otr:88000,  ins:3200, storageKey:6}]},
   {id:"x50",    name:"PROTON X50",           image:"images/x50.jpg",  video:"cars/x50.mp4",
    variants:[
      {name:"Executive 1.5T i-GT DCT", otr:92700,  ins:2900, storageKey:1},
@@ -1628,7 +1628,73 @@ function _smInitEvents(){
 
 var specOpen=false;
 
+function buildS70RsSpec(displayName, kerbWeight, sportline){
+  // https://cms-assets.proton.com/proton-cms-blob/media/jypbvvjm/2027-protons70rs-brochure.pdf
+  var sections=[
+    {title:'1. ENJIN & PRESTASI',items:[
+      ['Jenis Enjin','i-GT 1.5 turbo, 4 silinder, 16 injap DOHC, DVVT'],
+      ['Kapasiti Enjin','1,499 cc'],
+      ['Sistem Bahan Api','Suntikan terus'],
+      ['Kuasa Maksimum','181 PS (133 kW) pada 5,500 rpm'],
+      ['Tork Maksimum','290 Nm pada 2,000–3,500 rpm'],
+      ['Pecutan 0–100 km/j','7.5 saat'],
+      ['Transmisi','Automatik dwi-klac (DCT) 7 kelajuan'],
+      ['Mod Pemanduan','Sport, Comfort, ECO dan Adaptive']
+    ]},
+    {title:'2. DIMENSI, CASIS & RODA',items:[
+      ['Panjang × Lebar × Tinggi','4,600 × 1,809 × 1,466 mm'],
+      ['Jarak Roda','2,627 mm'],
+      ['Berat Kerb',kerbWeight],
+      ['Ruang But / Tangki','500 L / 50 L'],
+      ['Radius Putaran','5.1 m'],
+      ['Rim & Tayar','Aloi 17 inci, 205/50 R17'],
+      ['Suspensi Depan / Belakang','MacPherson strut / torsion beam'],
+      ['Brek Depan / Belakang','Cakera berpengudaraan / cakera pejal'],
+      ['Stereng','Bantuan elektrik, mod Comfort, Normal dan Sport']
+    ]},
+    {title:'3. EKSTERIOR & KABIN',items:[
+      ['Lampu','Lampu utama LED automatik, DRL LED dan jalur lampu belakang'],
+      ['Cermin Sisi & Pengelap','Cermin lipat automatik dan pengelap depan dengan sensor hujan'],
+      ['Kemasan Tempat Duduk',sportline?'Leatherette dwi-tona hitam dan merah':'Leatherette hitam'],
+      ['Kerusi Pemandu','Pelarasan elektrik 6 arah'],
+      ['Paparan Meter','TFT 8.88 inci'],
+      ['Konsol Tengah','Tuil gear pada tiang stereng, Commander Dial dan storan 10 L'],
+      ['Penghawa Dingin','Automatik, penapis N95 dan corong udara belakang'],
+      ['Akses & Penghidup Enjin','Keyless entry, push start, remote start dan kunci automatik apabila menjauh']
+    ]},
+    {title:'4. INFOTAINMENT & SAMBUNGAN',items:[
+      ['Skrin Sentuh','14.6 inci'],
+      ['Sambungan Telefon','Apple CarPlay tanpa wayar. Android Auto tanpa wayar dijadualkan pada suku pertama 2027.'],
+      ['Arahan Suara','Hi PROTON dalam Bahasa Melayu dan bahasa Inggeris'],
+      ['Aplikasi & Sambungan','PROTON Link 2.0, navigasi, muzik dan cuaca dalam talian, TikTok, Bluetooth, 4G dan Wi-Fi'],
+      ['Audio & Pengecasan','6 pembesar suara, pengecas tanpa wayar dan 5 port USB (3 Type-A, 2 Type-C)']
+    ]},
+    {title:'5. KESELAMATAN & ADAS',items:[
+      ['Beg Udara','6 beg udara SRS'],
+      ['Parkir & Tekanan Tayar','Kamera HD 540°, 2 sensor depan, 3 sensor belakang dan TPMS'],
+      ['Brek & Kestabilan','ABS, EBD, BA, ESC, TCS, Hill Hold Assist dan brek parkir elektrik dengan Auto Brake Hold'],
+      ['Bantuan Pemanduan','AEB, FCW, ACC Stop & Go, ICC, LDW, LDP dan LCC'],
+      ['Amaran & Pemantauan','TSI, FDA, IHBC, BSD, LCA, RCTA, RCW dan DOW'],
+      ['Keselamatan Penumpang','Peringatan tempat duduk belakang, ISOFIX dan top tether']
+    ]}
+  ];
+  if(sportline){
+    sections.splice(3,0,{title:'TAMBAHAN SPORTLINE',items:[
+      ['Kemasan Luar','Bumbung, cermin sisi dan pemegang pintu Quartz Black, skirt sisi dan spoiler belakang'],
+      ['Kemasan Kabin','Lampu ambien 256 warna dan plat pelindung ambang pintu'],
+      ['Aksesori Standard','Filem cermin keselamatan dan dashcam depan']
+    ]});
+  }
+  return {
+    displayName:displayName,
+    summary:[['KUASA','181 PS'],['TORK','290 Nm'],['TRANSMISI','7-kelajuan DCT'],['RUANG BUT','500 L']],
+    sections:sections
+  };
+}
+
 var VARIANT_SPECS={
+  's70_5':buildS70RsSpec('RS 1.5TD Premium','1,315 kg',false),
+  's70_6':buildS70RsSpec('RS 1.5TD Sportline','1,316 kg',true),
   'emas5_0':{
     displayName:'Prime',
     summary:[
