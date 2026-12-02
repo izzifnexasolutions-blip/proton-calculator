@@ -619,7 +619,6 @@ body{
   padding:16px 14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 30px rgba(0,0,0,.32);
 }
-.spec-kicker{color:#ff3954;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .spec-model{font-size:15px;font-weight:900;color:#f1f3f7;text-transform:uppercase;letter-spacing:.04em;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .spec-variant{margin-top:2px;font-size:25px;font-weight:900;color:#fff;text-transform:uppercase;letter-spacing:-.02em;line-height:1.08;text-shadow:0 2px 4px rgba(0,0,0,.45)}
 .spec-divider{height:2px;margin:12px 0 14px;background:linear-gradient(90deg,#ff2848 0%,#ff6a7d 42%,rgba(255,255,255,.08) 75%,transparent 100%)}
@@ -637,11 +636,64 @@ body{
 .spec-acc.open .spec-acc-btn span:last-child{transform:rotate(45deg)}
 .spec-acc-body{display:none;padding:6px 11px 10px;background:linear-gradient(180deg,#15171c,#0d0f13)}
 .spec-acc.open .spec-acc-body{display:block}
-.spec-item{display:grid;grid-template-columns:42% 58%;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.095);font-size:10px;line-height:1.48}
+.spec-item{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.095);font-size:11px;line-height:1.48}
 .spec-item:last-child{border-bottom:0}
 .spec-item-k{color:#f4f6fa;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.38)}
 .spec-item-v{color:#ffffff;font-weight:900;text-align:right;text-shadow:0 1px 2px rgba(0,0,0,.32)}
 .spec-item-v em{color:#e2e5eb;font-style:normal;font-weight:800}
+.spec-acc-btn:focus-visible,.spec-close:focus-visible,.colour-pick:focus-visible,#colour-reset:focus-visible{
+  outline:2px solid #ffe59a;outline-offset:-2px
+}
+.spec-title-row{display:flex;align-items:start;justify-content:space-between;gap:10px}
+.spec-close{
+  flex-shrink:0;min-height:36px;padding:0 10px;border-radius:8px;
+  border:1px solid #62646c;background:#272930;color:#fff;
+  font:800 10px 'Montserrat',sans-serif;cursor:pointer;
+}
+#colour-preview{
+  position:absolute;inset:0;z-index:2;
+  background:#fff url('images/calculator-colour-previews.webp') no-repeat;
+  background-size:600% 900%;
+}
+#model-header.has-colour-preview #header-overlay{z-index:3;background:linear-gradient(to top,#09090ce8,transparent 38%)}
+#model-header.has-colour-preview #model-title{z-index:4}
+#colour-picker{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:50px;padding:5px 12px;background:#18181d;border-bottom:1px solid #33343a;
+}
+.colour-title{min-width:0}
+.colour-label{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#fbd778;font-weight:900}
+#colour-name{display:block;margin-top:3px;font-size:11px;line-height:1.15;color:#fff}
+.colour-controls{display:flex;align-items:center;gap:4px;min-width:0}
+#colour-options{display:flex;gap:2px;align-items:center}
+.colour-pick,#colour-reset{
+  border:0;background:transparent;color:#fff;cursor:pointer;border-radius:8px;
+  min-height:38px;font-family:inherit
+}
+.colour-pick{width:30px;padding:0;display:grid;place-items:center}
+.colour-dot{
+  width:20px;height:20px;border:1px solid #ffffff65;border-radius:50%;
+  background:linear-gradient(150deg,#ffffff60,#00000030 62%),var(--paint);
+  box-shadow:0 1px 3px #0008;position:relative;
+}
+.colour-pick[aria-pressed="true"] .colour-dot{
+  outline:2px solid #ff5167;outline-offset:2px
+}
+.colour-pick[aria-pressed="true"] .colour-dot::after{
+  content:'';position:absolute;left:6px;top:3px;width:6px;height:9px;
+  border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);
+  filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 1px #000);
+}
+#colour-reset{font-size:9px;font-weight:800;padding:0 6px;color:#ebebef}
+#colour-reset:hover,.colour-pick:hover{background:#ffffff14}
+.colour-reference{display:block;margin-top:3px;color:#c8cad0;font-size:8px;line-height:1.3}
+.colour-reference[hidden]{display:none}
+@media(max-width:390px){
+  #colour-picker{padding-inline:8px;gap:4px}
+  .colour-pick{width:27px}
+  #colour-options,.colour-controls{gap:0}
+  #colour-reset{padding-inline:4px}
+}
 
 /* ── Motion & touch polish: colour system and dimensions intentionally unchanged ── */
 #tab-bar{
@@ -685,6 +737,7 @@ body{
 <div id="model-header">
   <img id="model-cover-img" src="" alt="">
   <div id="slide-container"></div>
+  <div id="colour-preview" role="img" hidden></div>
   <button class="ss-arrow" id="ss-prev" aria-label="Previous">&#8249;</button>
   <button class="ss-arrow" id="ss-next" aria-label="Next">&#8250;</button>
   <div id="ss-counter"></div>
@@ -725,7 +778,7 @@ body{
     </div>
     <div class="row-control variant-control">
       <div class="select-wrap variant-select-wrap">
-        <select id="select-variant" class="field-select">
+        <select id="select-variant" class="field-select" aria-label="Varian">
           <option value="0">1.5 Standard</option>
           <option value="1">1.5 Executive</option>
           <option value="2">1.5 Premium</option>
@@ -733,6 +786,18 @@ body{
       </div>
       <button id="variant-3d-btn" class="variant-3d-btn" type="button" hidden aria-label="Buka 3D e.MAS 5" title="Lihat warna kereta 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 14 2.5-6h13L21 14v5h-2v-2H5v2H3z"/><path d="M5.5 8 7 5h10l1.5 3M3 14h18"/><circle cx="7" cy="15" r="1"/><circle cx="17" cy="15" r="1"/></svg></button>
       <button id="variant-spec-btn" class="variant-spec-btn" type="button" aria-label="Buka spesifikasi variant" title="Spesifikasi">ⓘ</button>
+    </div>
+  </div>
+
+  <div id="colour-picker" role="group" aria-labelledby="colour-label">
+    <div class="colour-title">
+      <div id="colour-label" class="colour-label">Warna badan</div>
+      <strong id="colour-name" aria-live="polite">Pilih warna</strong>
+      <span class="colour-reference" id="colour-reference" hidden></span>
+    </div>
+    <div class="colour-controls">
+      <div id="colour-options"></div>
+      <button type="button" id="colour-reset" aria-label="Kembali ke galeri model" hidden>Galeri</button>
     </div>
   </div>
 
@@ -853,9 +918,13 @@ body{
 <!-- VARIANT SPEC PANEL -->
 <div id="spec-panel">
   <div class="spec-card">
-    <div class="spec-kicker">VARIANT SPECIFICATION</div>
-    <div class="spec-model" id="spec-model-name">PROTON SAGA</div>
-    <div class="spec-variant" id="spec-variant-name">1.5 STANDARD</div>
+    <div class="spec-title-row">
+      <div>
+        <div class="spec-model" id="spec-model-name">PROTON SAGA</div>
+        <h2 class="spec-variant" id="spec-variant-name" tabindex="-1">1.5 STANDARD</h2>
+      </div>
+      <button class="spec-close" id="spec-close" type="button">Kembali</button>
+    </div>
     <div class="spec-divider"></div>
     <div class="spec-empty" id="spec-empty">Spesifikasi untuk variant ini belum dimasukkan.</div>
     <div id="spec-content"></div>
@@ -961,6 +1030,8 @@ body{
 
 </div><!-- /app -->
 
+<script src="variant-specs.js"></script>
+<script src="variant-colours.js"></script>
 <script>
 var CAR_MODELS = [
   {id:"saga",   name:"PROTON SAGA",         image:"images/saga.jpg",  video:"cars/saga.mp4",
@@ -1004,7 +1075,7 @@ var CAR_MODELS = [
      {name:"PHEV Premium Plus", otr:134159, ins:4359}]}
 ];
 
-var state = {modelId:"saga",variantIdx:0,otrMode:"dengan",rebateByVariant:{},depositSel:"10",customDeposit:0,loanYears:9,interestPct:2.28,ncdPct:0};
+var state = {modelId:"saga",variantIdx:0,otrMode:"dengan",rebateByVariant:{},colourByModel:{},depositSel:"10",customDeposit:0,loanYears:9,interestPct:2.28,ncdPct:0};
 function _rebateKey(){return state.modelId+'_'+state.variantIdx;}
 function _getRebate(){return state.rebateByVariant[_rebateKey()]||0;}
 
@@ -1103,6 +1174,54 @@ function _variantStorageKey(modelId,index){
   return variant.storageKey==null?index:variant.storageKey;
 }
 function _getCurrentVmKey(){return _vmKey(state.modelId,_variantStorageKey(state.modelId,state.variantIdx));}
+
+function currentPaintFamily(){
+  return state.modelId==='s70'&&_variantStorageKey('s70',state.variantIdx)>=5?'s70rs':state.modelId;
+}
+
+function currentPaint(){
+  return (CALCULATOR_PAINTS[currentPaintFamily()]||[]).find(function(colour){
+    return colour.name===state.colourByModel[state.modelId];
+  });
+}
+
+function renderPaintPicker(){
+  var family=currentPaintFamily();
+  var colour=currentPaint();
+  var options=document.getElementById('colour-options');
+  if(options.dataset.family!==family){
+    options.dataset.family=family;
+    options.replaceChildren();
+    (CALCULATOR_PAINTS[family]||[]).forEach(function(paint){
+      var button=document.createElement('button');
+      button.className='colour-pick';
+      button.type='button';
+      button.dataset.colour=paint.name;
+      button.title=paint.name;
+      button.setAttribute('aria-label',paint.name);
+      button.style.setProperty('--paint',paint.swatch);
+      var dot=document.createElement('span');
+      dot.className='colour-dot';
+      dot.setAttribute('aria-hidden','true');
+      button.append(dot);
+      button.onclick=function(){
+        state.colourByModel[state.modelId]=paint.name;
+        renderPaintPicker();
+        _ssLoad();
+      };
+      options.append(button);
+    });
+  }
+  options.querySelectorAll('button').forEach(function(button){
+    button.setAttribute('aria-pressed',String(!!colour&&button.dataset.colour===colour.name));
+  });
+  var label=document.getElementById('colour-name');
+  var reference=document.getElementById('colour-reference');
+  label.textContent=colour?colour.name:'Pilih warna';
+  reference.textContent=colour?'Imej rujukan warna':'';
+  reference.hidden=!colour;
+  document.getElementById('colour-reset').hidden=!colour;
+}
 
 function _loadAllVariantMedia(){
   if(!_sbReady)return Promise.resolve();
@@ -1297,8 +1416,10 @@ function _ssStart(){_ssScheduleNext();}
 
 function _ssLoad(){
   var k=_getCurrentVmKey();
-  if(_ss.builtFor===k)return; // already loaded for this variant
-  _ss.builtFor=k;
+  var paint=currentPaint();
+  var buildKey=paint?k+'/'+paint.name:k;
+  if(_ss.builtFor===buildKey)return;
+  _ss.builtFor=buildKey;
   _ssStop();
 
   var data=_vmCache[k];
@@ -1307,6 +1428,21 @@ function _ssLoad(){
   var prev=document.getElementById('ss-prev');
   var next=document.getElementById('ss-next');
   var ct=document.getElementById('ss-counter');
+
+  var preview=document.getElementById('colour-preview');
+  document.getElementById('model-header').classList.toggle('has-colour-preview',!!paint);
+  preview.hidden=!paint;
+  if(paint){
+    preview.style.backgroundPosition=(paint.column*20)+'% '+(paint.row*12.5)+'%';
+    preview.setAttribute('aria-label',getModel().name+' berwarna '+paint.name);
+    con.replaceChildren();
+    con.style.display='none';
+    coverImg.style.display='none';
+    prev.style.display=next.style.display=ct.style.display='none';
+    document.getElementById('ss-pause').style.display='none';
+    _ss.paused=true;
+    return;
+  }
 
   if(data&&data.slides&&data.slides.length){
     /* show slideshow */
@@ -1680,8 +1816,8 @@ function buildS70RsSpec(displayName, kerbWeight, sportline){
   ];
   if(sportline){
     sections.splice(3,0,{title:'TAMBAHAN SPORTLINE',items:[
-      ['Kemasan Luar','Bumbung, cermin sisi dan pemegang pintu Quartz Black, skirt sisi dan spoiler belakang'],
-      ['Kemasan Kabin','Lampu ambien 256 warna dan plat pelindung ambang pintu'],
+      ['Kemasan Luar','Bumbung, cermin sisi dan pemegang pintu Quartz Black, skirt sisi, spoiler belakang dan angkup brek merah'],
+      ['Kemasan Kabin','Lampu ambien 256 warna, tali pinggang merah dan plat pelindung ambang pintu'],
       ['Aksesori Standard','Filem cermin keselamatan dan dashcam depan']
     ]});
   }
@@ -1693,704 +1829,9 @@ function buildS70RsSpec(displayName, kerbWeight, sportline){
 }
 
 var VARIANT_SPECS={
-  's70_5':buildS70RsSpec('RS 1.5TD Premium','1,315 kg',false),
-  's70_6':buildS70RsSpec('RS 1.5TD Sportline','1,316 kg',true),
-  'emas5_0':{
-    displayName:'Prime',
-    summary:[
-      ['KUASA','79 PS (58 kW)'],
-      ['TORK','130 Nm'],
-      ['JARAK WLTP','225 km'],
-      ['PACUAN','RWD']
-    ],
-    sections:[
-      {
-        title:'1. POWERTRAIN & PERFORMANCE',
-        items:[
-          ['Jenis Enjin','Single Permanent Magnet Synchronous Motor'],
-          ['Sistem Pacuan','Rear-Wheel Drive (RWD)'],
-          ['Kuasa Maksimum','79 PS (58 kW)'],
-          ['Tork Maksimum','130 Nm'],
-          ['Pecutan 0–50 km/h','~4.4 saat'],
-          ['Kelajuan Maksimum','135 km/h']
-        ]
-      },
-      {
-        title:'2. BATERI & PENGECASAN',
-        items:[
-          ['Jenis Bateri','CATL Lithium Iron Phosphate (LFP)'],
-          ['Kapasiti Bateri','30.12 kWh'],
-          ['Jarak Pemanduan (WLTP)','225 km'],
-          ['Pengecasan AC','6.6 kW (Type 2)'],
-          ['Pengecasan Pantas DC','Hingga 71 kW (CCS2) — 30% ke 80% dalam 21 minit'],
-          ['V2L (Vehicle-to-Load)','3.3 kW']
-        ]
-      },
-      {
-        title:'3. DIMENSI & KAPASITI',
-        items:[
-          ['Panjang × Lebar × Tinggi','4,135 × 1,805 × 1,580 mm'],
-          ['Wheelbase','2,650 mm'],
-          ['Ground Clearance','160 mm'],
-          ['Radius Putaran','4.95 m'],
-          ['Boot Belakang','375 L — hingga 1,320 L bila kerusi diturunkan'],
-          ['Frunk','70 L dengan rod pneumatik'],
-          ['Penyimpanan Dalaman','32 kompartmen termasuk ruang 28 L bawah tempat duduk']
-        ]
-      },
-      {
-        title:'4. CHASIS, SUSPENSI & RODA',
-        items:[
-          ['Suspensi Depan','MacPherson Strut'],
-          ['Suspensi Belakang','Multi-Link'],
-          ['Brek Depan / Belakang','Ventilated Disc / Solid Disc'],
-          ['Sistem Stereng','Electric Power Steering (EPS)'],
-          ['Roda & Tayar','Steel Wheels 15-inci dengan penutup rim (205/65 R15)']
-        ]
-      },
-      {
-        title:'5. EKSTERIOR',
-        items:[
-          ['Lampu Utama','Halogen'],
-          ['DRL','LED'],
-          ['Pemegang Pintu','Semi-concealed'],
-          ['Cermin Sisi','Pelarasan elektrik dengan lampu isyarat']
-        ]
-      },
-      {
-        title:'6. INTERIOR & TEKNOLOGI',
-        items:[
-          ['Skrin Infotainment','14.6” FHD Touchscreen'],
-          ['Sistem Operasi','ATLAS OS — kawalan suara BM & English'],
-          ['Cluster Meter','8.8” Digital Display'],
-          ['Konektiviti','Apple CarPlay & Android Auto'],
-          ['Sistem Audio','4 pembesar suara'],
-          ['Bahan Tempat Duduk','Leatherette (kulit sintetik)'],
-          ['Penghawa Dingin','Manual + Rear AC Vents'],
-          ['Sistem Mula','Keyless Entry & Push Start (tekan pedal brek)']
-        ]
-      },
-      {
-        title:'7. KESELAMATAN & BANTUAN PEMANDU',
-        items:[
-          ['Airbags','6 — pemandu, penumpang, sisi depan & tirai'],
-          ['Brek & Kestabilan','ABS, EBD, BA, VSC, GTCS'],
-          ['Bantuan Bukit','HAC & DAC'],
-          ['Brek Parkir','Electronic Parking Brake (EPB) + Auto Hold'],
-          ['TPMS','Tyre Pressure Monitoring System'],
-          ['Kamera & Sensor','Kamera undur + sensor parkir belakang'],
-          ['ISOFIX','2 tempat duduk belakang']
-        ]
-      }
-    ]
-  },
-  'emas5_1':{
-    displayName:'Premium',
-    summary:[
-      ['KUASA','116 PS (85 kW)'],
-      ['TORK','150 Nm'],
-      ['JARAK WLTP','310 km'],
-      ['PACUAN','RWD']
-    ],
-    sections:[
-      {
-        title:'1. POWERTRAIN & PERFORMANCE',
-        items:[
-          ['Jenis Enjin','Single Permanent Magnet Synchronous Motor'],
-          ['Sistem Pacuan','Rear-Wheel Drive (RWD)'],
-          ['Kuasa Maksimum','116 PS (85 kW)'],
-          ['Tork Maksimum','150 Nm'],
-          ['Pecutan 0–50 km/h','~3.9 saat'],
-          ['Kelajuan Maksimum','140 km/h']
-        ]
-      },
-      {
-        title:'2. BATERI & PENGECASAN',
-        items:[
-          ['Jenis Bateri','CATL Lithium Iron Phosphate (LFP)'],
-          ['Kapasiti Bateri','40.16 kWh'],
-          ['Jarak Pemanduan (WLTP)','310 km'],
-          ['Pengecasan AC','6.6 kW (Type 2)'],
-          ['Pengecasan Pantas DC','Hingga 75 kW (CCS2) — 30% ke 80% dalam 21 minit'],
-          ['V2L (Vehicle-to-Load)','3.3 kW']
-        ]
-      },
-      {
-        title:'3. DIMENSI & KAPASITI',
-        items:[
-          ['Panjang × Lebar × Tinggi','4,135 × 1,805 × 1,570 mm'],
-          ['Wheelbase','2,650 mm'],
-          ['Ground Clearance','160 mm'],
-          ['Radius Putaran','4.95 m'],
-          ['Boot Belakang','375 L — hingga 1,320 L bila kerusi diturunkan'],
-          ['Frunk','70 L dengan rod pneumatik'],
-          ['Penyimpanan Dalaman','32 kompartmen termasuk ruang 28 L bawah tempat duduk']
-        ]
-      },
-      {
-        title:'4. CHASIS, SUSPENSI & RODA',
-        items:[
-          ['Suspensi Depan','MacPherson Strut'],
-          ['Suspensi Belakang','Multi-Link'],
-          ['Brek Depan / Belakang','Ventilated Disc / Solid Disc'],
-          ['Sistem Stereng','Electric Power Steering (EPS)'],
-          ['Roda & Tayar','16-Inci Dual-Tone Alloy Wheels (205/60 R16)']
-        ]
-      },
-      {
-        title:'5. EKSTERIOR',
-        items:[
-          ['Lampu Utama','Full LED Automatic Headlights'],
-          ['DRL','LED'],
-          ['Pemegang Pintu','Semi-concealed'],
-          ['Cermin Sisi','Pelarasan elektrik + auto-fold dengan lampu isyarat & pemanas'],
-          ['Bumbung / Kemasan','Kemasan dwi-tona (Dual-Tone Exterior Roof Option)']
-        ]
-      },
-      {
-        title:'6. INTERIOR & TEKNOLOGI',
-        items:[
-          ['Skrin Infotainment','14.6” FHD Touchscreen Display'],
-          ['Sistem Operasi','ATLAS OS — kawalan suara BM & English'],
-          ['Cluster Meter','8.8” Full Digital Display'],
-          ['Konektiviti','Apple CarPlay & Android Auto (Wireless)'],
-          ['Sistem Audio','6 pembesar suara'],
-          ['Bahan Tempat Duduk','Perforated Leatherette'],
-          ['Pelarasan Tempat Duduk','Kerusi pemandu elektrik 6-arah'],
-          ['Penghawa Dingin','Automatic Climate Control + Rear AC Vents'],
-          ['Pengecas Tanpa Wayar','Wireless Smartphone Charger 15W'],
-          ['Sistem Mula','Keyless Entry & Push Start / Remote Engine Start via App']
-        ]
-      },
-      {
-        title:'7. KESELAMATAN & BANTUAN PEMANDU (ADAS)',
-        items:[
-          ['Airbags','6 — pemandu, penumpang, sisi depan & tirai'],
-          ['Brek & Kestabilan','ABS, EBD, BA, VSC, GTCS'],
-          ['Bantuan Bukit','HAC & DAC'],
-          ['Brek Parkir','Electronic Parking Brake (EPB) + Auto Hold'],
-          ['TPMS','Tyre Pressure Monitoring System'],
-          ['Kamera & Sensor','540° HD Panoramic Camera + Transparent Chassis + sensor depan & belakang'],
-          ['ADAS Level 2','ACC Stop & Go, AEB, FCW, LKA, LDW, BSD, RCTA, HBA'],
-          ['ISOFIX','2 tempat duduk belakang']
-        ]
-      }
-    ]
-  },
-  'emas7ev_1':{
-    displayName:'Premium',
-    summary:[
-      ['KUASA','218 PS (160 kW)'],
-      ['TORK','320 Nm'],
-      ['JARAK','410 km WLTP / 530 km NEDC'],
-      ['PACUAN','FWD']
-    ],
-    sections:[
-      {
-        title:'1. POWERTRAIN & PERFORMANCE',
-        items:[
-          ['Jenis Enjin','12-in-1 Electric Drive System (Single Permanent Magnet Synchronous Motor)'],
-          ['Sistem Pacuan','Front-Wheel Drive (FWD)'],
-          ['Kuasa Maksimum','218 PS (160 kW)'],
-          ['Tork Maksimum','320 Nm'],
-          ['Pecutan 0–100 km/h','~6.9 saat'],
-          ['Kelajuan Maksimum','175 km/h']
-        ]
-      },
-      {
-        title:'2. BATERI & PENGECASAN',
-        items:[
-          ['Jenis Bateri','Aegis Short Blade Battery (LFP)'],
-          ['Kapasiti Bateri','60.22 kWh'],
-          ['Jarak Pemanduan','410 km (WLTP) / 530 km (NEDC)'],
-          ['Pengecasan AC','11 kW (Type 2, 3-Phase)'],
-          ['Pengecasan Pantas DC','Hingga 100 kW (CCS2) — 30% ke 80% dalam ~20 minit'],
-          ['V2L (Vehicle-to-Load)','3.3 kW']
-        ]
-      },
-      {
-        title:'3. DIMENSI & KAPASITI',
-        items:[
-          ['Panjang × Lebar × Tinggi','4,615 × 1,901 × 1,670 mm'],
-          ['Wheelbase','2,750 mm'],
-          ['Ground Clearance','172 mm'],
-          ['Radius Putaran','5.4 m'],
-          ['Boot Belakang','461 L — hingga 1,877 L bila kerusi diturunkan + 51 L ruang bawah lantai'],
-          ['Pintu Boot','Power Tailgate — pintu belakang elektrik bebas tangan'],
-          ['Penyimpanan Dalaman','33 kompartmen penyimpanan']
-        ]
-      },
-      {
-        title:'4. CHASIS, SUSPENSI & RODA',
-        items:[
-          ['Platform Architecture','Global Modular Architecture (GMA)'],
-          ['Suspensi Depan','MacPherson Strut'],
-          ['Suspensi Belakang','Multi-Link Independent'],
-          ['Brek Depan / Belakang','Ventilated Disc / Solid Disc'],
-          ['Sistem Stereng','Electric Power Steering (EPS)'],
-          ['Roda & Tayar','19-Inci Alloy Wheels (235/50 R19)']
-        ]
-      },
-      {
-        title:'5. EKSTERIOR',
-        items:[
-          ['Lampu Utama','Automatic Full LED Headlights'],
-          ['DRL','Full-Width LED Light Bar'],
-          ['Lampu Belakang','Full-Width LED Tail Light'],
-          ['Pemegang Pintu','Semi-concealed Flush Door Handles'],
-          ['Gril','Active Grille Shutter (AGS)'],
-          ['Bumbung','Panoramic Glass Roof dengan sunshade elektrik'],
-          ['Cermin Sisi','Pelarasan elektrik, auto-fold, pemanas & memori + auto tilt semasa mengundur']
-        ]
-      },
-      {
-        title:'6. INTERIOR & TEKNOLOGI',
-        items:[
-          ['Skrin Infotainment','15.4” 2.5K Ultra HD Touchscreen Display'],
-          ['Sistem Operasi','Flyme Auto OS / ATLAS OS — kawalan suara BM & English'],
-          ['Cluster Meter','10.2” Full Digital Instrument Cluster'],
-          ['Head-Up Display','13.8” W-HUD Display'],
-          ['Konektiviti','Apple CarPlay & Android Auto (Wireless)'],
-          ['Sistem Audio','16 pembesar suara Flyme Sound termasuk speaker pada penyandar kepala pemandu'],
-          ['Pencahayaan Suasana','256-Color Ambient Lighting'],
-          ['Bahan Tempat Duduk','Premium Perforated Leatherette'],
-          ['Pelarasan Tempat Duduk','Pemandu elektrik 6-arah + memori; penumpang elektrik 4-arah'],
-          ['Ciri Kerusi Depan','Heated & Ventilated Front Seats'],
-          ['Penghawa Dingin','Automatic Dual-Zone Climate Control + Rear AC Vents'],
-          ['Pengecas Tanpa Wayar','Wireless Smartphone Charger 50W dengan kipas penyejuk'],
-          ['Sistem Mula','Keyless Entry & Push Start / Remote Engine Start via App']
-        ]
-      },
-      {
-        title:'7. KESELAMATAN & BANTUAN PEMANDU (ADAS)',
-        items:[
-          ['Airbags','6 — pemandu, penumpang, sisi depan & tirai'],
-          ['Brek & Kestabilan','ABS, EBD, BA, ESC, TCS'],
-          ['Bantuan Bukit','HSA & HDC'],
-          ['Brek Parkir','Electronic Parking Brake (EPB) + Auto Hold'],
-          ['TPMS','Tyre Pressure Monitoring System'],
-          ['Kamera & Sensor','360° HD Panoramic Camera + Transparent Chassis + sensor depan & belakang'],
-          ['ADAS Level 2','ACC Stop & Go, ICC, AEB, FCW, LDW, LKA, ELKA, BSD, RCTA, RCTB, IHBC'],
-          ['ISOFIX','2 tempat duduk belakang']
-        ]
-      }
-    ]
-  },
-  'emas7ev_2':{
-    displayName:'Premium Plus',
-    summary:[
-      ['KUASA','218 PS (160 kW)'],
-      ['TORK','320 Nm'],
-      ['JARAK WLTP','450 km'],
-      ['PACUAN','FWD']
-    ],
-    sections:[
-      {
-        title:'1. POWERTRAIN & PERFORMANCE',
-        items:[
-          ['Jenis Enjin','12-in-1 Electric Drive System (Single Permanent Magnet Synchronous Motor)'],
-          ['Sistem Pacuan','Front-Wheel Drive (FWD)'],
-          ['Kuasa Maksimum','218 PS (160 kW) / 215 hp'],
-          ['Tork Maksimum','320 Nm'],
-          ['Pecutan 0–100 km/h','~6.9 saat'],
-          ['Kelajuan Maksimum','175 km/h']
-        ]
-      },
-      {
-        title:'2. BATERI & PENGECASAN',
-        items:[
-          ['Jenis Bateri','Aegis Short Blade Battery (LFP)'],
-          ['Kapasiti Bateri','68.39 kWh'],
-          ['Jarak Pemanduan (WLTP)','450 km'],
-          ['Pengecasan AC','11 kW (Type 2, 3-Phase)'],
-          ['Pengecasan Pantas DC','Hingga 115 kW (CCS2) — 30% ke 80% dalam ~20 minit'],
-          ['V2L (Vehicle-to-Load)','3.3 kW']
-        ]
-      },
-      {
-        title:'3. DIMENSI & KAPASITI',
-        items:[
-          ['Panjang × Lebar × Tinggi','4,615 × 1,901 × 1,670 mm'],
-          ['Wheelbase','2,750 mm'],
-          ['Ground Clearance','172 mm'],
-          ['Radius Putaran','5.4 m'],
-          ['Boot Belakang','461 L — hingga 1,877 L bila kerusi diturunkan + 51 L ruang bawah lantai'],
-          ['Pintu Boot','Power Tailgate — pintu belakang elektrik bebas tangan'],
-          ['Penyimpanan Dalaman','33 kompartmen penyimpanan']
-        ]
-      },
-      {
-        title:'4. CHASIS, SUSPENSI & RODA',
-        items:[
-          ['Platform Architecture','Global Modular Architecture (GMA)'],
-          ['Suspensi Depan','MacPherson Strut'],
-          ['Suspensi Belakang','Multi-Link Independent'],
-          ['Brek Depan / Belakang','Ventilated Disc / Solid Disc'],
-          ['Sistem Stereng','Electric Power Steering (EPS)'],
-          ['Roda & Tayar','19-Inci Aerodynamic Alloy Wheels (235/50 R19)']
-        ]
-      },
-      {
-        title:'5. EKSTERIOR',
-        items:[
-          ['Lampu Utama','Automatic Full LED Headlights'],
-          ['DRL','Full-Width LED Light Bar'],
-          ['Lampu Belakang','3D Full-Length LED Tail Lights'],
-          ['Pemegang Pintu','Semi-concealed Flush Door Handles'],
-          ['Gril','Active Grille Shutter (AGS)'],
-          ['Bumbung','Panoramic Glass Roof 1.18 m² dengan sunshade elektrik'],
-          ['Cermin Sisi','Pelarasan elektrik, auto-fold, pemanas & memori + auto tilt semasa mengundur']
-        ]
-      },
-      {
-        title:'6. INTERIOR & TEKNOLOGI',
-        items:[
-          ['Skrin Infotainment','15.4” 2.5K Ultra HD Touchscreen Display'],
-          ['Sistem Operasi','Flyme Auto OS / ATLAS OS — kawalan suara BM & English'],
-          ['Cluster Meter','10.2” Full Digital Instrument Cluster'],
-          ['Head-Up Display','13.8” Windshield W-HUD Display'],
-          ['Konektiviti','Apple CarPlay & Android Auto (Wireless)'],
-          ['Sistem Audio','16 pembesar suara Flyme Sound dengan sistem WANOS termasuk headrest speakers'],
-          ['Pencahayaan Suasana','256-Color Ambient Lighting'],
-          ['Bahan Tempat Duduk','Premium Perforated Leatherette'],
-          ['Ciri Khas Kerusi','Kerusi urut pemandu & penumpang hadapan — 6 tetapan massage; leg rest penumpang hadapan; memori kerusi'],
-          ['Pelarasan Tempat Duduk','Kerusi pemandu elektrik & kerusi penumpang elektrik'],
-          ['Ciri Kerusi Depan','Heated & Ventilated Front Seats'],
-          ['Penghawa Dingin','Automatic Dual-Zone Climate Control + Rear AC Vents'],
-          ['Pengecas Tanpa Wayar','Wireless Smartphone Charger 50W dengan kipas penyejuk'],
-          ['Sistem Mula','Keyless Entry & Push Start / Remote Engine Start via App']
-        ]
-      },
-      {
-        title:'7. KESELAMATAN & BANTUAN PEMANDU (ADAS)',
-        items:[
-          ['Airbags','6 — pemandu, penumpang, sisi depan & tirai'],
-          ['Brek & Kestabilan','ABS, EBD, BA, ESC, TCS'],
-          ['Bantuan Bukit','HSA & HDC'],
-          ['Brek Parkir','Electronic Parking Brake (EPB) + Auto Hold'],
-          ['TPMS','Tyre Pressure Monitoring System'],
-          ['Kamera & Sensor','360° HD Panoramic Camera + Transparent Chassis + sensor depan & belakang'],
-          ['ADAS Complete Suite','ACC Stop & Go, ICC, AEB, FCW, LDW, LKA, ELKA, BSD, RCTA, RCTB, IHBC, EMA, ALCA, FCTA'],
-          ['ISOFIX','2 tempat duduk belakang']
-        ]
-      }
-    ]
-  },
-  'emas7phev_0':{
-    displayName:'PHEV Prime',
-    summary:[
-      ['JENIS NADI','PHEV'],
-      ['KUASA GABUNGAN','~290+ PS'],
-      ['TORK GABUNGAN','~535 Nm'],
-      ['JARAK EV','~100 km WLTP'],
-      ['JARAK KESELURUHAN','>1,000 km'],
-      ['PACUAN','FWD']
-    ],
-    sections:[
-      {
-        title:'1. POWERTRAIN & PERFORMANCE (PHEV SYSTEM)',
-        items:[
-          ['Jenis Sistem','Dedicated Plug-in Hybrid Electric Vehicle (PHEV)'],
-          ['Enjin Petrol','1.5L 4-Cylinder Turbocharged Dedicated Hybrid Engine (DHE)'],
-          ['Motor Elektrik','Single Front Electric Drive Motor'],
-          ['Transmisi','Multi-mode Dedicated Hybrid Transmission (DHT)'],
-          ['Kuasa Enjin Petrol','~163 PS / 255 Nm'],
-          ['Kuasa Motor Elektrik','~198 PS (146 kW) / 338 Nm'],
-          ['Kuasa & Tork Gabungan','~290+ PS / 535 Nm'],
-          ['Pecutan 0–100 km/h','~7.5 saat'],
-          ['Kelajuan Maksimum','180 km/h']
-        ]
-      },
-      {
-        title:'2. BATERI, PENGECASAN & BAHAN BAKAR',
-        items:[
-          ['Jenis Bateri','Aegis Hybrid Lithium Iron Phosphate (LFP)'],
-          ['Kapasiti Bateri PHEV','18.4 kWh'],
-          ['Jarak Elektrik (Pure EV Range)','~100 km (WLTP)'],
-          ['Jarak Keseluruhan','>1,000 km — tangki penuh + bateri penuh'],
-          ['Kapasiti Tangki Minyak','54 Litre (RON95 / RON97)'],
-          ['Port Pengecasan','AC 6.6 kW + DC Fast Charging ~28 kW (CCS2)'],
-          ['Masa Pengecasan DC','30% ke 80% dalam ~20 minit'],
-          ['V2L (Vehicle-to-Load)','3.3 kW']
-        ]
-      },
-      {
-        title:'3. DIMENSI & KAPASITI',
-        items:[
-          ['Panjang × Lebar × Tinggi','4,670 × 1,900 × 1,685 mm'],
-          ['Wheelbase','2,785 mm'],
-          ['Ground Clearance','165 mm'],
-          ['Radius Putaran','5.4 m'],
-          ['Boot Belakang','461 L — hingga 1,877 L bila kerusi diturunkan'],
-          ['Penyimpanan Dalaman','33 kompartmen penyimpanan']
-        ]
-      },
-      {
-        title:'4. CHASIS, SUSPENSI & RODA',
-        items:[
-          ['Platform Architecture','Global Modular Architecture (GMA Hybrid/PHEV Platform)'],
-          ['Suspensi Depan','MacPherson Strut'],
-          ['Suspensi Belakang','Multi-Link Independent'],
-          ['Brek Depan / Belakang','Ventilated Disc / Solid Disc'],
-          ['Sistem Stereng','Electric Power Steering (EPS)'],
-          ['Roda & Tayar','18-Inci Alloy Wheels (225/60 R18)']
-        ]
-      },
-      {
-        title:'5. EKSTERIOR',
-        items:[
-          ['Lampu Utama','Automatic Full LED Headlights'],
-          ['DRL','Full-Width LED Light Bar'],
-          ['Lampu Belakang','Full-Width LED Tail Light'],
-          ['Ciri Khas PHEV','Dua penutup port — kiri: pengecasan AC/DC; kanan: tangki petrol'],
-          ['Pemegang Pintu','Semi-concealed Flush Door Handles'],
-          ['Cermin Sisi','Pelarasan elektrik dengan lampu isyarat & pemanas']
-        ]
-      },
-      {
-        title:'6. INTERIOR & TEKNOLOGI',
-        items:[
-          ['Skrin Infotainment','15.4” 2.5K Ultra HD Touchscreen Display'],
-          ['Sistem Operasi','Flyme Auto OS / ATLAS OS — kawalan suara BM & English'],
-          ['Mod Pemanduan PHEV','Pure EV, Hybrid (HEV), Power, Save/Charge'],
-          ['Cluster Meter','10.2” Full Digital Instrument Cluster — paparan aliran tenaga, bateri & minyak'],
-          ['Konektiviti','Apple CarPlay & Android Auto (Wireless)'],
-          ['Sistem Audio','6 pembesar suara premium'],
-          ['Bahan Tempat Duduk','Leatherette (kulit sintetik)'],
-          ['Pelarasan Tempat Duduk','Kerusi pemandu elektrik 6-arah'],
-          ['Penghawa Dingin','Automatic Dual-Zone Climate Control + Rear AC Vents'],
-          ['Sistem Mula','Keyless Entry & Push Start / Remote Engine Start via App']
-        ]
-      },
-      {
-        title:'7. KESELAMATAN & BANTUAN PEMANDU (ADAS)',
-        items:[
-          ['Airbags','6 — pemandu, penumpang, sisi depan & tirai'],
-          ['Brek & Kestabilan','ABS, EBD, BA, ESC, TCS'],
-          ['Bantuan Bukit','HSA & HDC'],
-          ['Brek Parkir','Electronic Parking Brake (EPB) + Auto Hold'],
-          ['TPMS','Tyre Pressure Monitoring System'],
-          ['Kamera & Sensor','360° HD Panoramic Camera + Transparent Chassis + sensor parkir belakang'],
-          ['ADAS Level 2','ACC Stop & Go, ICC, AEB, FCW, LDW, LKA, BSD, RCTA, IHBC'],
-          ['ISOFIX','2 tempat duduk belakang']
-        ]
-      }
-    ]
-  },
-  'emas7phev_1':{
-    displayName:'PHEV Premium',
-    summary:[
-      ['JENIS NADI','PHEV'],
-      ['KUASA SISTEM','356 PS'],
-      ['MOTOR ELEKTRIK','218 PS / 262 Nm'],
-      ['JARAK EV','~83 km WLTP / 105 km NEDC'],
-      ['JARAK KESELURUHAN','~1,000 km'],
-      ['PACUAN','FWD']
-    ],
-    sections:[
-      {
-        title:'1. POWERTRAIN & PERFORMANCE (PHEV SYSTEM)',
-        items:[
-          ['Jenis Sistem','Dedicated Plug-in Hybrid Electric Vehicle (PHEV)'],
-          ['Enjin Petrol','1.5L 4-Cylinder Dedicated Hybrid Engine (DHE, Atkinson Cycle)'],
-          ['Motor Elektrik','Single Front Electric Drive Motor'],
-          ['Transmisi','11-in-1 Dedicated Hybrid Transmission (DHT)'],
-          ['Kuasa Enjin Petrol','~98 PS / 125 Nm'],
-          ['Kuasa Motor Elektrik','218 PS (160 kW) / 262 Nm'],
-          ['Kuasa Gabungan Sistem','356 PS'],
-          ['Pecutan 0–100 km/h','8.0 saat'],
-          ['Kelajuan Maksimum','170 km/h']
-        ]
-      },
-      {
-        title:'2. BATERI, PENGECASAN & BAHAN BAKAR',
-        items:[
-          ['Jenis Bateri','Aegis Hybrid Lithium Iron Phosphate (LFP)'],
-          ['Kapasiti Bateri PHEV','18.4 kWh'],
-          ['Jarak Elektrik','~83 km (WLTP) / 105 km (NEDC)'],
-          ['Jarak Keseluruhan','~1,000 km'],
-          ['Penggunaan Minyak (Battery Depleted)','4.3 L / 100 km'],
-          ['Kapasiti Tangki Minyak','51 Litre (RON95 / RON97)'],
-          ['Pengecasan AC','6.6 kW (Type 2)'],
-          ['Pengecasan Pantas DC','30 kW (CCS2) — 30% ke 80% dalam ≤20 minit'],
-          ['V2L (Vehicle-to-Load)','3.3 kW']
-        ]
-      },
-      {
-        title:'3. DIMENSI & KAPASITI',
-        items:[
-          ['Panjang × Lebar × Tinggi','4,740 × 1,905 × 1,685 mm'],
-          ['Wheelbase','2,755 mm'],
-          ['Radius Putaran','5.2 m'],
-          ['Kerb Weight','1,760 kg'],
-          ['Boot Belakang','528 L — hingga 2,056 L bila kerusi diturunkan'],
-          ['Pintu Boot','Power Tailgate — pintu belakang elektrik']
-        ]
-      },
-      {
-        title:'4. CHASIS, SUSPENSI & RODA',
-        items:[
-          ['Platform Architecture','Global Modular Architecture (GMA Hybrid Platform)'],
-          ['Suspensi Depan','MacPherson Strut'],
-          ['Suspensi Belakang','Multi-Link Independent'],
-          ['Brek Depan / Belakang','Ventilated Disc / Solid Disc'],
-          ['Sistem Stereng','Electric Power Steering (EPS)'],
-          ['Roda & Tayar','19-Inci Alloy Wheels (235/50 R19)']
-        ]
-      },
-      {
-        title:'5. EKSTERIOR',
-        items:[
-          ['Lampu Utama','Automatic Full LED Projector Headlights'],
-          ['DRL & Bar Depan','Full-Width Front Illuminated Bar'],
-          ['Lampu Belakang','3D Full-Length LED Tail Lights'],
-          ['Cermin Sisi','Pelarasan elektrik, auto-fold & pemanas'],
-          ['Ciri Khas PHEV','Dua penutup port — pengecasan AC/DC & tangki petrol']
-        ]
-      },
-      {
-        title:'6. INTERIOR & TEKNOLOGI',
-        items:[
-          ['Skrin Infotainment','15.4” 2.5K Ultra HD Touchscreen Display'],
-          ['Sistem Operasi','Flyme Auto OS / ATLAS OS — kawalan suara BM & English'],
-          ['Cluster Meter','10.2” Full Digital LCD Instrument Cluster'],
-          ['Head-Up Display','13.8” Windshield W-HUD Display'],
-          ['Konektiviti','Wireless Apple CarPlay & Android Auto'],
-          ['Sistem Audio','16 pembesar suara Flyme Sound termasuk headrest speakers'],
-          ['Pencahayaan Suasana','256-Color Ambient Lighting'],
-          ['Bahan Tempat Duduk','Perforated Leatherette'],
-          ['Ciri Kerusi Depan','Kerusi elektrik pemandu & penumpang + ventilated seats + massage seats'],
-          ['Cermin Pandang Belakang','Auto-Dimming Rear-View Mirror'],
-          ['Pengecas Tanpa Wayar','Wireless Smartphone Charger dengan kipas penyejuk'],
-          ['Penghawa Dingin','Single-Zone Automatic Climate Control + N95 Cabin Filter + Rear AC Vents']
-        ]
-      },
-      {
-        title:'7. KESELAMATAN & BANTUAN PEMANDU (ADAS)',
-        items:[
-          ['Airbags','7 — pemandu, penumpang, sisi depan, tirai & front center airbag'],
-          ['Brek & Kestabilan','ABS, EBD, BA, ESC, TCS'],
-          ['Bantuan Bukit','HSA & HDC'],
-          ['Brek Parkir','Electronic Parking Brake (EPB) + Auto Hold'],
-          ['TPMS','Tyre Pressure Monitoring System'],
-          ['Kamera & Sensor','360° HD Camera + 3D Display + Transparent Chassis + sensor depan & belakang'],
-          ['ADAS Level 2','ACC Stop & Go, ICC, AEB, FCW, LDW, LKA, BSD, RCTA, IHBC, Occupant Detection Alert'],
-          ['ISOFIX','2 tempat duduk belakang']
-        ]
-      }
-    ]
-  },
-  'emas7phev_2':{
-    displayName:'PHEV Premium Plus',
-    summary:[
-      ['JENIS NADI','PHEV'],
-      ['KUASA SISTEM','~356 PS'],
-      ['TORK SISTEM','535 Nm'],
-      ['JARAK EV','~83 km WLTP / 105 km NEDC'],
-      ['JARAK KESELURUHAN','>1,000 km'],
-      ['PACUAN','FWD']
-    ],
-    sections:[
-      {
-        title:'1. POWERTRAIN & PERFORMANCE (PHEV SYSTEM)',
-        items:[
-          ['Jenis Sistem','Dedicated Plug-in Hybrid Electric Vehicle (PHEV)'],
-          ['Enjin Petrol','1.5L 4-Cylinder Dedicated Hybrid Engine (DHE, Atkinson Cycle)'],
-          ['Motor Elektrik','Single Front Electric Drive Motor'],
-          ['Transmisi','11-in-1 Dedicated Hybrid Transmission (DHT)'],
-          ['Kuasa Enjin Petrol','~98 PS / 125 Nm'],
-          ['Kuasa Motor Elektrik','218 PS (160 kW) / 262 Nm'],
-          ['Kuasa & Tork Gabungan','~356 PS / 535 Nm'],
-          ['Pecutan 0–100 km/h','~7.5 saat'],
-          ['Kelajuan Maksimum','180 km/h']
-        ]
-      },
-      {
-        title:'2. BATERI, PENGECASAN & BAHAN BAKAR',
-        items:[
-          ['Jenis Bateri','Aegis Hybrid Lithium Iron Phosphate (LFP)'],
-          ['Kapasiti Bateri PHEV','18.4 kWh'],
-          ['Jarak Elektrik','~83 km (WLTP) / 105 km (NEDC)'],
-          ['Jarak Keseluruhan','>1,000 km — tangki penuh + bateri penuh'],
-          ['Penggunaan Minyak (Battery Depleted)','4.3 L / 100 km'],
-          ['Kapasiti Tangki Minyak','51 Litre (RON95 / RON97)'],
-          ['Pengecasan AC','6.6 kW (Type 2)'],
-          ['Pengecasan Pantas DC','30 kW (CCS2) — 30% ke 80% dalam ≤20 minit'],
-          ['V2L (Vehicle-to-Load)','3.3 kW']
-        ]
-      },
-      {
-        title:'3. DIMENSI & KAPASITI',
-        items:[
-          ['Panjang × Lebar × Tinggi','4,740 × 1,905 × 1,685 mm'],
-          ['Wheelbase','2,755 mm'],
-          ['Ground Clearance','165 mm'],
-          ['Radius Putaran','5.2 m'],
-          ['Boot Belakang','528 L — hingga 2,056 L bila kerusi diturunkan'],
-          ['Pintu Boot','Power Tailgate — pintu belakang elektrik bebas tangan'],
-          ['Penyimpanan Dalaman','33 kompartmen penyimpanan']
-        ]
-      },
-      {
-        title:'4. CHASIS, SUSPENSI & RODA',
-        items:[
-          ['Platform Architecture','Global Modular Architecture (GMA Hybrid Platform)'],
-          ['Suspensi Depan','MacPherson Strut'],
-          ['Suspensi Belakang','Multi-Link Independent'],
-          ['Brek Depan / Belakang','Ventilated Disc / Solid Disc'],
-          ['Sistem Stereng','Electric Power Steering (EPS)'],
-          ['Roda & Tayar','19-Inci Aerodynamic Alloy Wheels (235/50 R19)']
-        ]
-      },
-      {
-        title:'5. EKSTERIOR',
-        items:[
-          ['Lampu Utama','Automatic Full LED Projector Headlights'],
-          ['DRL & Bar Depan','Full-Width Front Illuminated Bar'],
-          ['Lampu Belakang','3D Full-Length LED Tail Lights'],
-          ['Pemegang Pintu','Semi-concealed Flush Door Handles'],
-          ['Gril','Active Grille Shutter (AGS)'],
-          ['Bumbung','Panoramic Glass Roof 1.18 m² dengan sunshade elektrik'],
-          ['Cermin Sisi','Pelarasan elektrik, auto-fold, pemanas & memori + auto tilt semasa mengundur'],
-          ['Ciri Khas PHEV','Dua penutup port — kiri: pengecasan AC/DC; kanan: tangki petrol']
-        ]
-      },
-      {
-        title:'6. INTERIOR & TEKNOLOGI',
-        items:[
-          ['Skrin Infotainment','15.4” 2.5K Ultra HD Touchscreen Display'],
-          ['Sistem Operasi','Flyme Auto OS / ATLAS OS — kawalan suara BM & English'],
-          ['Mod Pemanduan PHEV','Pure EV, Hybrid (HEV), Power, Save/Charge'],
-          ['Cluster Meter','10.2” Full Digital LCD Instrument Cluster'],
-          ['Head-Up Display','13.8” Windshield W-HUD Display'],
-          ['Konektiviti','Apple CarPlay & Android Auto (Wireless)'],
-          ['Sistem Audio','16 pembesar suara Flyme Sound dengan sistem WANOS termasuk headrest speakers'],
-          ['Pencahayaan Suasana','256-Color Ambient Lighting'],
-          ['Bahan Tempat Duduk','Premium Perforated Leatherette'],
-          ['Ciri Khas Kerusi','Massage seats 6 tetapan untuk pemandu & penumpang depan; leg rest elektrik penumpang; memori pemandu + Auto Easy Entry/Exit'],
-          ['Pelarasan Tempat Duduk','Pemandu elektrik 6-arah & penumpang elektrik 4-arah'],
-          ['Ciri Kerusi Depan','Heated & Ventilated Front Seats'],
-          ['Cermin Pandang Belakang','Auto-Dimming Rear-View Mirror'],
-          ['Pengecas Tanpa Wayar','Wireless Smartphone Charger 50W dengan kipas penyejuk'],
-          ['Penghawa Dingin','Automatic Climate Control + N95 Cabin Filter + Rear AC Vents'],
-          ['Sistem Mula','Keyless Entry & Push Start / Remote Engine Start via App']
-        ]
-      },
-      {
-        title:'7. KESELAMATAN & BANTUAN PEMANDU (ADAS)',
-        items:[
-          ['Airbags','7 — pemandu, penumpang, sisi depan, tirai & front center airbag'],
-          ['Brek & Kestabilan','ABS, EBD, BA, ESC, TCS'],
-          ['Bantuan Bukit','HSA & HDC'],
-          ['Brek Parkir','Electronic Parking Brake (EPB) + Auto Hold'],
-          ['TPMS','Tyre Pressure Monitoring System'],
-          ['Kamera & Sensor','360° HD Panoramic Camera + Transparent Chassis + sensor depan & belakang'],
-          ['ADAS Level 2 Complete Suite','ACC Stop & Go, ICC, AEB, FCW, LDW, LKA, ELKA, BSD, RCTA, RCTB, IHBC, EMA, ALCA, FCTA'],
-          ['ISOFIX','2 tempat duduk belakang']
-        ]
-      }
-    ]
-  }
+  ...BROCHURE_VARIANT_SPECS,
+  s70_5:buildS70RsSpec('RS 1.5TD Premium','1,315 kg',false),
+  s70_6:buildS70RsSpec('RS 1.5TD Sportline','1,316 kg',true)
 };
 
 function _esc(s){
@@ -2408,8 +1849,8 @@ function _renderSpecContent(spec){
   html+='</div>';
   spec.sections.forEach(function(sec,idx){
     html+='<div class="spec-acc'+(idx===0?' open':'')+'">';
-    html+='<button class="spec-acc-btn" type="button"><span>'+_esc(sec.title)+'</span><span>+</span></button>';
-    html+='<div class="spec-acc-body">';
+    html+='<button class="spec-acc-btn" type="button" aria-expanded="'+(idx===0)+'" aria-controls="spec-section-'+idx+'"><span>'+_esc(sec.title)+'</span><span aria-hidden="true">+</span></button>';
+    html+='<div class="spec-acc-body" id="spec-section-'+idx+'">';
     sec.items.forEach(function(it){
       html+='<div class="spec-item"><div class="spec-item-k">'+_esc(it[0])+'</div><div class="spec-item-v">'+_esc(it[1])+'</div></div>';
     });
@@ -2417,7 +1858,7 @@ function _renderSpecContent(spec){
   });
   wrap.innerHTML=html;
   wrap.querySelectorAll('.spec-acc-btn').forEach(function(btn){
-    btn.addEventListener('click',function(){btn.parentElement.classList.toggle('open');});
+    btn.addEventListener('click',function(){btn.setAttribute('aria-expanded',String(btn.parentElement.classList.toggle('open')));});
   });
 }
 
@@ -2453,6 +1894,7 @@ function openVariantSpec(){
   document.getElementById('spec-back-btn').style.display='';
   var m=getModel(),v=m.variants[state.variantIdx];
   document.getElementById('calc-bar-title').textContent=m.name+' · '+v.name+' SPEC';
+  document.getElementById('spec-variant-name').focus({preventScroll:true});
 }
 
 function closeVariantSpec(){
@@ -2468,6 +1910,7 @@ function closeVariantSpec(){
 
 function render(){
   var m=getModel(), r=calc();
+  renderPaintPicker();
   _ssLoad();
   document.getElementById("model-title").textContent=m.name;
   document.getElementById("calc-bar-title").textContent=m.name+" CALCULATOR";
@@ -2644,6 +2087,17 @@ function init(){
   });
   var specBtn=document.getElementById('variant-spec-btn');
   if(specBtn)specBtn.addEventListener('click',openVariantSpec);
+  document.getElementById('spec-close').addEventListener('click',function(){
+    closeVariantSpec();
+    specBtn.focus();
+  });
+  document.getElementById('colour-reset').addEventListener('click',function(){
+    var selected=document.querySelector('#colour-options [aria-pressed="true"]');
+    delete state.colourByModel[state.modelId];
+    renderPaintPicker();
+    _ssLoad();
+    if(selected)selected.focus();
+  });
   var car3DBtn=document.getElementById('variant-3d-btn');
   if(car3DBtn)car3DBtn.addEventListener('click',function(){if(state.modelId!=='emas5')return;window.location.assign('/studio3d/emas5.html?variant='+(state.variantIdx===1?'premium':'prime'));});
   /* ncd */
