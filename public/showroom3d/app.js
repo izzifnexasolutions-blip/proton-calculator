@@ -407,7 +407,11 @@ function showFinance() {
   api.finance = r;
 }
 function initFinance() {
-  const fd = CAT.finance_defaults; $('f_rate').value = Q.get('rate') ?? fd.interestPct; $('f_years').value = Q.get('years') ?? fd.years;
+  const fd = CAT.finance_defaults;
+  const addOpt = (id, val, label) => { if (val != null && ![...$(id).options].some(o => o.value === val) && /^(rm)?\d{1,7}$/.test(val)) $(id).add(new Option(label, val)); };   // calculator offers more deposit / tenure choices
+  const qd = Q.get('dpsel'); addOpt('f_dp', qd, qd && (qd.startsWith('rm') ? 'RM ' + (+qd.slice(2)).toLocaleString('en-MY') : qd === '0' ? 'Full loan' : qd + '%'));
+  addOpt('f_years', Q.get('years'), Q.get('years'));
+  $('f_rate').value = Q.get('rate') ?? fd.interestPct; $('f_years').value = Q.get('years') ?? fd.years;
   $('f_dp').value = Q.get('dpsel') ?? String(fd.depositPct); $('f_mode').value = Q.get('mode') ?? fd.otrMode;
   if (Q.has('mo')) { F.fromCalc = true; F.calc = { v: null, otr: +Q.get('otr'), dp: +Q.get('dp'), loan: +Q.get('loan'), mo: +Q.get('mo'), months: +(Q.get('months') || 108) }; }
   for (const id of ['f_mode', 'f_dp', 'f_years', 'f_rate']) $(id).addEventListener('input', () => { F.fromCalc = false; showFinance(); });

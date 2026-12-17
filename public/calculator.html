@@ -1927,7 +1927,7 @@ function render(){
     specBtn.title=m.variants[state.variantIdx].name+' · Spesifikasi';
   }
   var car3DBtn=document.getElementById('variant-3d-btn');
-  if(car3DBtn){car3DBtn.hidden=(state.modelId!=='emas5');car3DBtn.setAttribute('aria-label','Lihat model 3D '+m.variants[state.variantIdx].name);}
+  if(car3DBtn){car3DBtn.hidden=!(state.modelId==='emas5'||state.modelId==='emas7phev'||state.modelId==='emas7ev');car3DBtn.setAttribute('aria-label','Lihat model 3D '+m.variants[state.variantIdx].name);}
   if(specOpen)_updateSpecPanel();
   /* rebate — load per model+variant */
   var currentRebateKey=_rebateKey();
@@ -2099,7 +2099,17 @@ function init(){
     if(selected)selected.focus();
   });
   var car3DBtn=document.getElementById('variant-3d-btn');
-  if(car3DBtn)car3DBtn.addEventListener('click',function(){if(state.modelId!=='emas5')return;window.location.assign('/studio3d/emas5.html?variant='+(state.variantIdx===1?'premium':'prime'));});
+  if(car3DBtn)car3DBtn.addEventListener('click',function(){
+    if(state.modelId==='emas5'){window.location.assign('/studio3d/emas5.html?variant='+(state.variantIdx===1?'premium':'prime'));return;}
+    if(state.modelId!=='emas7phev'&&state.modelId!=='emas7ev')return;
+    /* Showroom 3D e.MAS 7: hantar varian, warna dan hasil kiraan semasa (dipaparkan seperti diterima) */
+    var r=calc(),d=state.depositSel,q=new URLSearchParams({model:state.modelId,v:String(state.variantIdx),
+      otr:String(Math.round(r.otr)),dp:String(Math.round(r.dp)),loan:String(Math.round(r.loan)),mo:r.monthly.toFixed(2),
+      months:String(state.loanYears*12),mode:state.otrMode,years:String(state.loanYears),rate:String(state.interestPct),back:'/'});
+    q.set('dpsel',d==='custom'?'rm'+Math.round(state.customDeposit||0):(Number(d)>=100?'rm'+d:d));
+    var c=state.colourByModel[state.modelId];if(c)q.set('colour',c);
+    window.location.assign('/showroom3d/?'+q.toString());
+  });
   /* ncd */
   document.querySelectorAll(".ncd-btn").forEach(function(btn){
     btn.addEventListener("click",function(){state.ncdPct=Number(btn.getAttribute("data-ncd"));render()});
