@@ -1,0 +1,473 @@
+{
+ "model": "emas7ev.glb",
+ "variant": "Proton e.MAS 7 EV (model rujukan, RHD)",
+ "coords": "glTF Y-up metres; this export: front = +X, vehicle left = -Z. catalog yawFix -90 deg turns it to the showroom frame (front +Z, left +X).",
+ "note": "Demonstration controls only; no real vehicle function. Clip time = (value-lo)/(hi-lo) * duration.",
+ "source": "EMAS7_EV_3D_MAIN/models/emas7_ev_v3_final.blend, exported by SHOWROOM_ONLINE/scripts/export_ev_web.py (Draco)",
+ "controls": {
+  "door_fr": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_DOOR_FR",
+   "description": "Front right (driver) door"
+  },
+  "door_fl": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_DOOR_FL",
+   "description": "Front left door"
+  },
+  "door_rr": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_DOOR_RR",
+   "description": "Rear right door"
+  },
+  "door_rl": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_DOOR_RL",
+   "description": "Rear left door"
+  },
+  "bonnet": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_HOOD",
+   "description": "Bonnet / frunk"
+  },
+  "tailgate": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_TAILGATE",
+   "description": "Power tailgate"
+  },
+  "rear_fold_l": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_SEAT_REAR_LEFT",
+   "description": "Rear seat left fold"
+  },
+  "rear_fold_r": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_SEAT_REAR_RIGHT",
+   "description": "Rear seat right fold"
+  },
+  "cargo_cover": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_PARCEL_COVER",
+   "description": "Cargo cover"
+  },
+  "roof_shade": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_ROOF_SHADE",
+   "description": "Panoramic roof shade"
+  },
+  "console_lid": {
+   "lo": 0,
+   "hi": 1,
+   "duration": 1.9666666984558105,
+   "default": 0.0,
+   "clip": "ACT_CONSOLE_LID",
+   "description": "Centre console lid"
+  }
+ },
+ "switches": {
+  "drl": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "DRL"
+  },
+  "headlights": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Headlamp LED modules"
+  },
+  "rear_lights": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Rear light bar"
+  },
+  "brake": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Brake (shares the rear LED material)"
+  },
+  "ambient": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Ambient lighting"
+  },
+  "ambient_hue": {
+   "default": 0.5,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Ambient colour hue"
+  },
+  "screen_on": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "15.4-inch centre screen"
+  },
+  "cluster_on": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "10.2-inch driver display"
+  },
+  "dash_illum": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Switch / key illumination"
+  },
+  "map_light": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Overhead and cargo lamps"
+  }
+ },
+ "emission": {
+  "materials": {
+   "drl": {
+    "terms": {
+     "drl": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "led_white": {
+    "terms": {
+     "base": 0.04,
+     "headlights": 1.0
+    },
+    "export_strength": 1.04
+   },
+   "tail_led": {
+    "terms": {
+     "rear_lights": 0.35,
+     "brake": 1.0
+    },
+    "export_strength": 1.35
+   },
+   "AMBIENT": {
+    "terms": {
+     "ambient": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "SCREEN_CENTER": {
+    "terms": {
+     "screen_on": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "SCREEN_CLUSTER": {
+    "terms": {
+     "cluster_on": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "ICON_AUTO": {
+    "terms": {
+     "dash_illum": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "ICON_FAN": {
+    "terms": {
+     "dash_illum": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "ICON_DEFROST": {
+    "terms": {
+     "dash_illum": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "ICON_RECIRC": {
+    "terms": {
+     "dash_illum": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "icon_white": {
+    "terms": {
+     "dash_illum": 1.0
+    },
+    "export_strength": 1.0
+   },
+   "lamp_lens": {
+    "terms": {
+     "map_light": 1.0
+    },
+    "export_strength": 1.0
+   }
+  },
+  "note": "export state = every term on; viewer: emissiveIntensity = I0 * sum(terms) / export_strength. tail_led also drives the high-mount brake lamp (one material in the model)."
+ },
+ "ambient": {
+  "material": "AMBIENT",
+  "hue_control": "ambient_hue"
+ },
+ "rig": {
+  "note": "Wheels and steering are pivots in this export (no baked clips): the viewer turns them directly.",
+  "spin": [
+   "PIVOT_SPIN_FL",
+   "PIVOT_SPIN_FR",
+   "PIVOT_SPIN_RL",
+   "PIVOT_SPIN_RR"
+  ],
+  "spinAxis": [
+   0,
+   0,
+   -1
+  ],
+  "knuckle": [
+   "PIVOT_KNUCKLE_FL",
+   "PIVOT_KNUCKLE_FR"
+  ],
+  "knuckleAxis": [
+   0,
+   1,
+   0
+  ],
+  "roadWheelDeg": 20,
+  "steeringWheel": "PIVOT_STEERING_WHEEL",
+  "steeringAxis": [
+   0,
+   1,
+   0
+  ],
+  "steeringWheelDeg": 90
+ },
+ "camPoses": {
+  "E | 02 Front three-quarter": {
+   "pos": [
+    4.3,
+    1.35,
+    -3.2
+   ],
+   "look": [
+    0.2,
+    0.7,
+    0
+   ],
+   "fov": 35
+  },
+  "E | 03 Rear three-quarter": {
+   "pos": [
+    -4.5,
+    1.5,
+    3.1
+   ],
+   "look": [
+    -0.2,
+    0.75,
+    0
+   ],
+   "fov": 35
+  },
+  "E | 04 Driver POV": {
+   "pos": [
+    -0.235,
+    1.235,
+    0.37
+   ],
+   "look": [
+    1.5,
+    1.0,
+    0.3
+   ],
+   "fov": 62
+  },
+  "E | 05 Front passenger POV": {
+   "pos": [
+    -0.235,
+    1.235,
+    -0.37
+   ],
+   "look": [
+    1.5,
+    1.0,
+    -0.3
+   ],
+   "fov": 62
+  },
+  "E | 06 Rear left passenger": {
+   "pos": [
+    -1.16,
+    1.245,
+    -0.36
+   ],
+   "look": [
+    0.8,
+    1.0,
+    -0.15
+   ],
+   "fov": 64
+  },
+  "E | 07 Rear right passenger": {
+   "pos": [
+    -1.16,
+    1.245,
+    0.36
+   ],
+   "look": [
+    0.8,
+    1.0,
+    0.15
+   ],
+   "fov": 64
+  },
+  "E | 09 Steering wheel": {
+   "pos": [
+    -0.06,
+    1.13,
+    0.37
+   ],
+   "look": [
+    0.396,
+    0.975,
+    0.378
+   ],
+   "fov": 45
+  },
+  "E | 10 Infotainment 15.4in": {
+   "pos": [
+    0.02,
+    1.16,
+    -0.02
+   ],
+   "look": [
+    0.55,
+    1.058,
+    0.0
+   ],
+   "fov": 52
+  },
+  "E | 10b Driver display 10.2in": {
+   "pos": [
+    0.05,
+    1.12,
+    0.375
+   ],
+   "look": [
+    0.56,
+    1.053,
+    0.375
+   ],
+   "fov": 42
+  },
+  "E | 11 Front climate controls": {
+   "pos": [
+    0.16,
+    1.08,
+    -0.03
+   ],
+   "look": [
+    0.437,
+    0.86,
+    -0.034
+   ],
+   "fov": 45
+  },
+  "E | 12 Rear climate vents and USB": {
+   "pos": [
+    -0.8,
+    0.8,
+    -0.1
+   ],
+   "look": [
+    -0.3,
+    0.62,
+    0.0
+   ],
+   "fov": 50
+  },
+  "E | 13 Frunk": {
+   "pos": [
+    2.85,
+    1.62,
+    -0.55
+   ],
+   "look": [
+    1.35,
+    0.75,
+    0.0
+   ],
+   "fov": 48
+  },
+  "E | 14 Wheel 19in": {
+   "pos": [
+    2.05,
+    0.62,
+    -2.15
+   ],
+   "look": [
+    1.375,
+    0.35,
+    -0.807
+   ],
+   "fov": 40
+  },
+  "E | 15 Cargo area": {
+   "pos": [
+    -3.7,
+    1.6,
+    0.0
+   ],
+   "look": [
+    -1.6,
+    0.8,
+    0.0
+   ],
+   "fov": 50
+  }
+ },
+ "cameras": [
+  "E | 02 Front three-quarter",
+  "E | 03 Rear three-quarter",
+  "E | 04 Driver POV",
+  "E | 05 Front passenger POV",
+  "E | 06 Rear left passenger",
+  "E | 07 Rear right passenger",
+  "E | 09 Steering wheel",
+  "E | 10 Infotainment 15.4in",
+  "E | 10b Driver display 10.2in",
+  "E | 11 Front climate controls",
+  "E | 12 Rear climate vents and USB",
+  "E | 13 Frunk",
+  "E | 14 Wheel 19in",
+  "E | 15 Cargo area"
+ ]
+}

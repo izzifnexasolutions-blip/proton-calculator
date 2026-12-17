@@ -1,0 +1,561 @@
+{
+ "model": "Proton_eMAS_7_PHEV_Premium_Web.glb",
+ "variant": "Proton e.MAS 7 PHEV Premium · Galena Grey · Onyx Black · RHD (Malaysia)",
+ "coords": "glTF Y-up metres; vehicle front = +Z, vehicle left = +X (driver/RHD side = -X)",
+ "fps": 24,
+ "note": "Demonstration controls only; no real vehicle function. Clip time = (value-lo)/(hi-lo) * frames/fps.",
+ "controls": {
+  "door_fr": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_fr",
+   "description": "Front right (driver) door 0=closed 1=open"
+  },
+  "door_fl": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_fl",
+   "description": "Front left door"
+  },
+  "door_rr": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_rr",
+   "description": "Rear right door"
+  },
+  "door_rl": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_rl",
+   "description": "Rear left door"
+  },
+  "bonnet": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 40,
+   "duration": 1.6666666666666667,
+   "default": 0.0,
+   "clip": "bonnet",
+   "description": "Bonnet"
+  },
+  "tailgate": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 30,
+   "duration": 1.25,
+   "default": 0.0,
+   "clip": "tailgate",
+   "description": "Manual tailgate (Prime: not powered)"
+  },
+  "fuel_door": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "fuel_door",
+   "description": "Fuel flap (left rear quarter) 0=closed 1=open"
+  },
+  "charge_door": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "charge_door",
+   "description": "Charge flap (right rear quarter, CCS2) 0=closed 1=open"
+  },
+  "mirror_fold": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "mirror_fold",
+   "description": "Auto-folding door mirrors 0=deployed 1=folded"
+  },
+  "steer": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 80,
+   "duration": 3.3333333333333335,
+   "default": 0.0,
+   "clip": "steer",
+   "description": "-1 full right .. +1 full left (wheel yaw + steering wheel)"
+  },
+  "wheel_roll": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 32,
+   "duration": 1.3333333333333333,
+   "default": 0.0,
+   "clip": "wheel_roll",
+   "description": "Wheel rotation in revolutions (+ = forward)"
+  },
+  "fan": {
+   "lo": 0,
+   "hi": 7,
+   "frames": 140,
+   "duration": 5.833333333333333,
+   "default": 3.0,
+   "clip": "fan",
+   "description": "Climate fan level 0-7 (demo)"
+  },
+  "temp": {
+   "lo": 16,
+   "hi": 30,
+   "frames": 280,
+   "duration": 11.666666666666666,
+   "default": 22.0,
+   "clip": "temp",
+   "description": "Set temperature C (demo UI)"
+  },
+  "vent": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "vent",
+   "description": "Vent louvre tilt -1..1"
+  },
+  "knob": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 72,
+   "duration": 3.0,
+   "default": 0.0,
+   "clip": "knob",
+   "description": "Console rotary knob turn -1..1 (= +-180 deg)"
+  },
+  "seat_dr": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 4,
+   "duration": 0.16666666666666666,
+   "default": 0.0,
+   "clip": "seat_dr",
+   "description": "Driver seat manual slide -1..1 (+-0.10 m est.)"
+  },
+  "seat_ps": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 4,
+   "duration": 0.16666666666666666,
+   "default": 0.0,
+   "clip": "seat_ps",
+   "description": "Passenger seat manual slide"
+  },
+  "seat_dr_recline": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "seat_dr_recline",
+   "description": "Driver backrest recline (power)"
+  },
+  "seat_ps_recline": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "seat_ps_recline",
+   "description": "Passenger backrest recline (power)"
+  },
+  "rear_fold_l": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "rear_fold_l",
+   "description": "Rear left 40% backrest fold"
+  },
+  "rear_fold_r": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "rear_fold_r",
+   "description": "Rear right 60% backrest fold"
+  },
+  "rear_armrest": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "rear_armrest",
+   "description": "Rear centre armrest 0=stowed 1=down"
+  },
+  "cargo_cover": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "cargo_cover",
+   "description": "Retractable cargo cover 0=retracted 1=extended"
+  },
+  "orbit": {
+   "lo": 0,
+   "hi": 360,
+   "frames": 72,
+   "duration": 3.0,
+   "default": 0.0,
+   "clip": "orbit",
+   "description": "Exterior orbit camera angle deg"
+  }
+ },
+ "switches": {
+  "ac": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "A/C key indicator"
+  },
+  "ambient": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Ambient lighting on/off"
+  },
+  "ambient_hue": {
+   "default": 0.58,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Ambient colour hue (0-1)"
+  },
+  "boot_light": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Boot lamp"
+  },
+  "brake": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Brake lights"
+  },
+  "cluster_on": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "10.2-inch cluster on/off"
+  },
+  "dash_illum": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Dashboard switch illumination"
+  },
+  "drl": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Daytime running lights"
+  },
+  "hazard": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Hazard lights"
+  },
+  "headlights": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Low-beam headlights"
+  },
+  "hud_on": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Head-up display"
+  },
+  "light_bar": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Full-width front light bar (Premium)"
+  },
+  "rear_lights": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Tail lights"
+  },
+  "recirc": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Air recirculation"
+  },
+  "reverse": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Reverse lights"
+  },
+  "screen_on": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Displays on/off"
+  },
+  "turn_l": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Left turn signal"
+  },
+  "turn_r": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Right turn signal"
+  },
+  "ui_page": {
+   "default": 0.0,
+   "lo": 0.0,
+   "hi": 5.0,
+   "description": "Infotainment demo page 0-5 (viewer swaps artwork)"
+  }
+ },
+ "emission": {
+  "materials": {
+   "P | Light bar LED (Premium)": {
+    "terms": {
+     "light_bar": 2.5
+    },
+    "export_strength": 2.5,
+    "default_strength": 2.5
+   },
+   "DRL sisi": {
+    "terms": {
+     "drl": 1.2
+    },
+    "export_strength": 1.2,
+    "default_strength": 1.2000000476837158
+   },
+   "Optik lampu bawah": {
+    "terms": {
+     "base": 0.18,
+     "headlights": 5.0
+    },
+    "export_strength": 5.18,
+    "default_strength": 0.18000000715255737
+   },
+   "LED merah belakang": {
+    "terms": {
+     "rear_lights": 0.5,
+     "brake": 4.0
+    },
+    "export_strength": 4.5,
+    "default_strength": 0.5
+   },
+   "P | Ambient LED": {
+    "terms": {
+     "ambient": 3.0
+    },
+    "export_strength": 3.0,
+    "default_strength": 3.0
+   },
+   "ICON_DEFROST": {
+    "terms": {
+     "dash_illum": 0.25
+    },
+    "export_strength": 0.25,
+    "default_strength": 0.25
+   },
+   "ICON_FAN": {
+    "terms": {
+     "dash_illum": 1.2
+    },
+    "export_strength": 1.2,
+    "default_strength": 1.2000000476837158
+   },
+   "icon_white": {
+    "terms": {
+     "dash_illum": 0.35
+    },
+    "export_strength": 0.35,
+    "default_strength": 0.3499999940395355
+   },
+   "ICON_RECIRC": {
+    "terms": {
+     "dash_illum": 0.25,
+     "recirc*dash_illum": 2.5
+    },
+    "export_strength": 2.75,
+    "default_strength": 0.25
+   },
+   "P | HUD virtual image": {
+    "terms": {
+     "hud_on": 2.5
+    },
+    "export_strength": 2.5,
+    "default_strength": 2.5
+   },
+   "P | Boot lamp lens": {
+    "terms": {
+     "boot_light": 3.0
+    },
+    "export_strength": 3.0,
+    "default_strength": 0.0
+   },
+   "V4 | Infotainment_display_demo": {
+    "terms": {
+     "screen_on": 1.5
+    },
+    "export_strength": 1.5,
+    "default_strength": 1.5
+   },
+   "V4 | Cluster_display_demo": {
+    "terms": {
+     "cluster_on": 1.4
+    },
+    "export_strength": 1.4,
+    "default_strength": 1.399999976158142
+   },
+   "ICON_AUTO": {
+    "terms": {
+     "ac": 6.0
+    },
+    "export_strength": 6.0,
+    "default_strength": 6.0
+   }
+  },
+  "rule": "strength = base + sum(weight * product of the controls named in the key); viewer intensity = loaded intensity * strength / export_strength"
+ },
+ "ambient": {
+  "material": "P | Ambient LED",
+  "hue_control": "ambient_hue",
+  "rgb": "pure hue, saturation 1, value 1 (linear)",
+  "export_rgb": [
+   0.0,
+   0.5200001001358032,
+   1.0
+  ]
+ },
+ "visibility": {
+  "P3 | Reverse L": {
+   "controls": [
+    "reverse"
+   ],
+   "rule": "visible when any listed control >= 0.5"
+  },
+  "P3 | Reverse R": {
+   "controls": [
+    "reverse"
+   ],
+   "rule": "visible when any listed control >= 0.5"
+  },
+  "P3 | Turn front L": {
+   "controls": [
+    "hazard",
+    "turn_l"
+   ],
+   "rule": "visible when any listed control >= 0.5; turn/hazard overlays blink in the viewer"
+  },
+  "P3 | Turn front R": {
+   "controls": [
+    "hazard",
+    "turn_r"
+   ],
+   "rule": "visible when any listed control >= 0.5; turn/hazard overlays blink in the viewer"
+  },
+  "P3 | Turn rear L": {
+   "controls": [
+    "hazard",
+    "turn_l"
+   ],
+   "rule": "visible when any listed control >= 0.5; turn/hazard overlays blink in the viewer"
+  },
+  "P3 | Turn rear R": {
+   "controls": [
+    "hazard",
+    "turn_r"
+   ],
+   "rule": "visible when any listed control >= 0.5; turn/hazard overlays blink in the viewer"
+  },
+  "P4 | HUD virtual image (windscreen)": {
+   "controls": [
+    "hud_on"
+   ],
+   "rule": "visible when any listed control >= 0.5"
+  }
+ },
+ "ui_pages": {
+  "material": "V4 | Infotainment_display_demo",
+  "control": "ui_page",
+  "images": [
+   "textures/infotainment_p0.png",
+   "textures/infotainment_p1.png",
+   "textures/infotainment_p2.png",
+   "textures/infotainment_p3.png",
+   "textures/infotainment_p4.png",
+   "textures/infotainment_p5.png"
+  ]
+ },
+ "cameras": [
+  "P | 01 Exterior orbit",
+  "P | 02 Front three-quarter",
+  "P | 03 Rear three-quarter",
+  "P | 04 Driver POV",
+  "P | 05 Front passenger POV",
+  "P | 06 Rear left passenger",
+  "P | 07 Rear right passenger",
+  "P | 08 Dashboard",
+  "P | 09 Steering wheel",
+  "P | 10 Infotainment 15.4in",
+  "P | 11 Front climate controls",
+  "P | 12 Rear climate vents and USB",
+  "P | 13 Engine bay",
+  "P | 14 Wheel 19in",
+  "P | 15 Cargo area"
+ ],
+ "wheel_roll_note": "wheel_roll clip covers one revolution; viewers wrap value modulo 1",
+ "excluded_non_vehicle": [
+  "V6 | Showroom ceiling",
+  "V6 | Showroom floor",
+  "V6 | Showroom light panel",
+  "V6 | Showroom light panel.001",
+  "V6 | Showroom light panel.002",
+  "V6 | Showroom light panel.003",
+  "V6 | Showroom light panel.004",
+  "V6 | Showroom light panel.005",
+  "V6 | Showroom light panel.006",
+  "V6 | Showroom light panel.007",
+  "V6 | Showroom light panel.008",
+  "V6 | Showroom light panel.009",
+  "V6 | Showroom light panel.010",
+  "V6 | Showroom light panel.011",
+  "V6 | Showroom light panel.012",
+  "V6 | Showroom light panel.013",
+  "V6 | Showroom light panel.014",
+  "V6 | Showroom light panel.015",
+  "V6 | Showroom wall",
+  "V6 | Showroom wall.001",
+  "V6 | Showroom wall.002",
+  "V6 | Showroom wall.003",
+  "V6 | Showroom window band",
+  "V6 | Showroom window band.001"
+ ]
+}

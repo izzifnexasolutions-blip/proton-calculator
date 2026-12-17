@@ -1,0 +1,336 @@
+{
+ "schema": "faris-showroom3d/2",
+ "disclaimer": "Model 3D ialah anggaran visual, bukan CAD OEM. Skrin ialah grafik DEMO, bukan perisian Flyme / Proton. Warna cat dalam 3D ialah anggaran. Harga ialah anggaran kalkulator dan tertakluk kepada terma dan syarat.",
+ "finance_defaults": {
+  "depositPct": 10,
+  "years": 9,
+  "interestPct": 2.28,
+  "otrMode": "dengan",
+  "rule": "kadar rata: bulanan = pinjaman × (1 + kadar × tahun) / (tahun × 12); deposit dikira atas OTR (sama seperti kalkulator)"
+ },
+ "models": [
+  {
+   "id": "emas7phev",
+   "name": "PROTON e.MAS 7 PHEV",
+   "short": "e.MAS 7 PHEV",
+   "calculatorId": "emas7phev",
+   "powertrain": "phev",
+   "paints": {
+    "material": "Galena Grey metalik",
+    "note": "Nama dan susunan ikut variant-colours.js laman (emas7phev). Nilai warna 3D ialah anggaran visual cat metalik, bukan kod cat OEM. Galena Grey guna warna asal model.",
+    "list": [
+     {
+      "name": "Aquamarine Blue",
+      "swatch": "#6089b6",
+      "paint": "#4c76a6"
+     },
+     {
+      "name": "Obsidian Black",
+      "swatch": "#22252a",
+      "paint": "#16181c"
+     },
+     {
+      "name": "Galena Grey",
+      "swatch": "#747b80",
+      "paint": null
+     },
+     {
+      "name": "Lithium White",
+      "swatch": "#edeef0",
+      "paint": "#e4e6e8"
+     },
+     {
+      "name": "Mercury Silver",
+      "swatch": "#b8babd",
+      "paint": "#a9acb0"
+     },
+     {
+      "name": "Emerald Green",
+      "swatch": "#264b3c",
+      "paint": "#1d3f31"
+     }
+    ],
+    "default": "Galena Grey"
+   },
+   "variants": [
+    {
+     "key": "prime",
+     "calcIndex": 0,
+     "name": "PHEV Prime",
+     "glb": "models/prime/emas7phev_prime.glb",
+     "manifest": "models/prime/emas7phev_prime.controls.json",
+     "pagesDir": null,
+     "otr": 113611,
+     "ins": 3811,
+     "screenOverlayPrefix": "V4 | UI ",
+     "summary": [
+      [
+       "Bateri",
+       "LFP 18.4 kWh"
+      ],
+      [
+       "Jarak EV / gabungan (diiklankan)",
+       "105 km / 1,000 km"
+      ],
+      [
+       "Cas AC / DC",
+       "6.6 kW / 30 kW"
+      ],
+      [
+       "Roda",
+       "18 inci · 225/55 R18"
+      ]
+     ],
+     "tags": {
+      "dc": "30 kW",
+      "wheel": "Roda 18 inci · 225/55 R18"
+     },
+     "tyreRadius": 0.352,
+     "lightPatch": {
+      "DRL sisi": {
+       "terms": {
+        "drl": 1.2
+       },
+       "export_strength": 1.2,
+       "color": "d6e9ff",
+       "intensity": 1.16,
+       "defaults": {
+        "drl": 1
+       }
+      },
+      "Optik lampu bawah": {
+       "terms": {
+        "base": 0.18,
+        "headlights": 5.0
+       },
+       "export_strength": 5.18,
+       "color": "ddeeff",
+       "intensity": 4.03
+      },
+      "LED merah belakang": {
+       "terms": {
+        "rear_lights": 0.5,
+        "brake": 4.0
+       },
+       "export_strength": 4.5,
+       "color": "ff2c38",
+       "intensity": 2.16,
+       "defaults": {
+        "rear_lights": 1
+       }
+      }
+     },
+     "lightPatchNote": "Eksport Prime V6 tiada suis lampu; viewer guna formula lampu Premium V5 pada bahan yang sama (DRL sisi, Optik lampu bawah, LED merah belakang).",
+     "label": "Prime"
+    },
+    {
+     "key": "premium",
+     "calcIndex": 1,
+     "name": "PHEV Premium",
+     "glb": "models/premium/emas7phev_premium.glb",
+     "manifest": "models/premium/emas7phev_premium.controls.json",
+     "pagesDir": "models/premium/",
+     "otr": 127995,
+     "ins": 4195,
+     "summary": [
+      [
+       "Bateri",
+       "LFP 18.4 kWh"
+      ],
+      [
+       "Jarak EV / gabungan (diiklankan)",
+       "105 km / 1,000 km"
+      ],
+      [
+       "Cas AC / DC",
+       "6.6 kW / 30 kW"
+      ],
+      [
+       "Roda",
+       "19 inci · 235/50 R19"
+      ]
+     ],
+     "tags": {
+      "dc": "30 kW",
+      "wheel": "Roda 19 inci · 235/50 R19"
+     },
+     "tyreRadius": 0.359,
+     "label": "Premium"
+    },
+    {
+     "key": "premiumplus",
+     "calcIndex": 2,
+     "name": "PHEV Premium Plus",
+     "glb": "models/premiumplus/emas7phev_premiumplus.glb",
+     "manifest": "models/premiumplus/emas7phev_premiumplus.controls.json",
+     "pagesDir": "models/premiumplus/",
+     "otr": 134159,
+     "ins": 4359,
+     "summary": [
+      [
+       "Bateri",
+       "LFP 29.8 kWh"
+      ],
+      [
+       "Jarak EV / gabungan (diiklankan)",
+       "170 km / 1,065 km"
+      ],
+      [
+       "Cas AC / DC",
+       "6.6 kW / 60 kW"
+      ],
+      [
+       "Roda",
+       "19 inci · 235/50 R19"
+      ],
+      [
+       "Bumbung",
+       "Panoramik + sunshade"
+      ],
+      [
+       "Kerusi",
+       "Urut & pengudaraan, memori"
+      ]
+     ],
+     "tags": {
+      "dc": "60 kW",
+      "wheel": "Roda 19 inci · 235/50 R19"
+     },
+     "tyreRadius": 0.359,
+     "label": "Premium Plus"
+    }
+   ],
+   "defaultVariant": "premiumplus"
+  },
+  {
+   "id": "emas7ev",
+   "name": "PROTON e.MAS 7 EV",
+   "short": "e.MAS 7 EV",
+   "calculatorId": "emas7ev",
+   "powertrain": "ev",
+   "defaultVariant": "evpremiumplus",
+   "modelNote": "Satu model 3D rujukan untuk kedua-dua varian EV. Perbezaan bateri, jarak dan ciri kerusi ditunjuk dalam spesifikasi, bukan dalam geometri.",
+   "paints": {
+    "material": "paint",
+    "note": "Nama dan susunan ikut variant-colours.js laman (emas7ev). Warna 3D ialah anggaran visual, bukan kod cat OEM. Quartz Rose guna warna asal model.",
+    "list": [
+     {
+      "name": "Lithium White",
+      "swatch": "#edeef0",
+      "paint": "#e2e4e6"
+     },
+     {
+      "name": "Turquoise Green",
+      "swatch": "#80b7b8",
+      "paint": "#6aa2a4"
+     },
+     {
+      "name": "Slate Grey",
+      "swatch": "#555967",
+      "paint": "#474b57"
+     },
+     {
+      "name": "Platinum Silver",
+      "swatch": "#b0b9c7",
+      "paint": "#a2abb9"
+     },
+     {
+      "name": "Quartz Rose",
+      "swatch": "#d7a8ac",
+      "paint": null
+     },
+     {
+      "name": "Obsidian Black",
+      "swatch": "#22252a",
+      "paint": "#16181c"
+     }
+    ],
+    "default": "Quartz Rose"
+   },
+   "variants": [
+    {
+     "key": "evpremium",
+     "calcIndex": 0,
+     "name": "Premium EV",
+     "label": "Premium",
+     "otr": 123489,
+     "ins": 3689,
+     "glb": "models/ev/emas7ev.glb",
+     "manifest": "models/ev/emas7ev.controls.json",
+     "pagesDir": null,
+     "yawFix": -1.5707963267948966,
+     "tyreRadius": 0.359,
+     "summary": [
+      [
+       "Bateri",
+       "AEGIS Short Blade 60.22 kWh"
+      ],
+      [
+       "Jarak WLTP",
+       "410 km"
+      ],
+      [
+       "Cas AC / DC",
+       "11 kW / 100 kW"
+      ],
+      [
+       "Kuasa / tork",
+       "160 kW / 320 Nm"
+      ],
+      [
+       "Roda",
+       "19 inci · 235/50 R19"
+      ]
+     ],
+     "tags": {
+      "dc": "100 kW",
+      "wheel": "Roda 19 inci · 235/50 R19"
+     }
+    },
+    {
+     "key": "evpremiumplus",
+     "calcIndex": 1,
+     "name": "Premium Plus EV",
+     "label": "Premium Plus",
+     "otr": 129659,
+     "ins": 3859,
+     "glb": "models/ev/emas7ev.glb",
+     "manifest": "models/ev/emas7ev.controls.json",
+     "pagesDir": null,
+     "yawFix": -1.5707963267948966,
+     "tyreRadius": 0.359,
+     "summary": [
+      [
+       "Bateri",
+       "AEGIS Short Blade 68.39 kWh"
+      ],
+      [
+       "Jarak WLTP",
+       "450 km"
+      ],
+      [
+       "Cas AC / DC",
+       "11 kW / 115 kW"
+      ],
+      [
+       "Kuasa / tork",
+       "160 kW / 320 Nm"
+      ],
+      [
+       "Roda",
+       "19 inci · 235/50 R19"
+      ],
+      [
+       "Kerusi",
+       "Urut kerusi depan (tidak dimodelkan dalam 3D)"
+      ]
+     ],
+     "tags": {
+      "dc": "115 kW",
+      "wheel": "Roda 19 inci · 235/50 R19"
+     }
+    }
+   ]
+  }
+ ]
+}

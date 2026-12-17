@@ -16,6 +16,17 @@
       "dest": "/studio3d/index.html"
     },
     {
+      "src": "^/showroom3d$",
+      "status": 308,
+      "headers": {
+        "Location": "/showroom3d/"
+      }
+    },
+    {
+      "src": "^/showroom3d/$",
+      "dest": "/showroom3d/index.html"
+    },
+    {
       "handle": "filesystem"
     }
   ]

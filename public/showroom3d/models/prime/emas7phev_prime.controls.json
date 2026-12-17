@@ -1,0 +1,234 @@
+{
+ "model": "emas7phev_prime.glb",
+ "variant": "Proton e.MAS 7 PHEV Prime · Galena Grey · RHD (Malaysia)",
+ "spec": {},
+ "seat_memory": {},
+ "ambient_steps": 256,
+ "cabin_entry": null,
+ "coords": "glTF Y-up metres; vehicle front = +Z, vehicle left = +X (driver/RHD side = -X)",
+ "fps": 24,
+ "note": "Demonstration controls only; no real vehicle function. Clip time = (value-lo)/(hi-lo) * frames/fps.",
+ "controls": {
+  "door_fr": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_fr",
+   "description": "Front right (driver) door 0=closed 1=open"
+  },
+  "door_fl": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_fl",
+   "description": "Front left door"
+  },
+  "door_rr": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_rr",
+   "description": "Rear right door"
+  },
+  "door_rl": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "door_rl",
+   "description": "Rear left door"
+  },
+  "bonnet": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 40,
+   "duration": 1.6666666666666667,
+   "default": 0.0,
+   "clip": "bonnet",
+   "description": "Bonnet"
+  },
+  "tailgate": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 30,
+   "duration": 1.25,
+   "default": 0.0,
+   "clip": "tailgate",
+   "description": "Manual tailgate (Prime: not powered)"
+  },
+  "steer": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 80,
+   "duration": 3.3333333333333335,
+   "default": 0.0,
+   "clip": "steer",
+   "description": "-1 full right .. +1 full left (wheel yaw + steering wheel)"
+  },
+  "wheel_roll": {
+   "lo": 0,
+   "hi": 1,
+   "frames": 32,
+   "duration": 1.3333333333333333,
+   "default": 0.0,
+   "clip": "wheel_roll",
+   "description": "Wheel rotation in revolutions (+ = forward)"
+  },
+  "fan": {
+   "lo": 0,
+   "hi": 7,
+   "frames": 140,
+   "duration": 5.833333333333333,
+   "default": 3.0,
+   "clip": "fan",
+   "description": "Climate fan level 0-7 (demo)"
+  },
+  "temp": {
+   "lo": 16,
+   "hi": 30,
+   "frames": 280,
+   "duration": 11.666666666666666,
+   "default": 22.0,
+   "clip": "temp",
+   "description": "Set temperature C (demo UI)"
+  },
+  "vent": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 20,
+   "duration": 0.8333333333333334,
+   "default": 0.0,
+   "clip": "vent",
+   "description": "Vent louvre tilt -1..1"
+  },
+  "knob": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 72,
+   "duration": 3.0,
+   "default": 0.0,
+   "clip": "knob",
+   "description": "Console rotary knob turn -1..1 (= +-180 deg)"
+  },
+  "seat_dr": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 4,
+   "duration": 0.16666666666666666,
+   "default": 0.0,
+   "clip": "seat_dr",
+   "description": "Driver seat manual slide -1..1 (+-0.10 m est.)"
+  },
+  "seat_ps": {
+   "lo": -1,
+   "hi": 1,
+   "frames": 4,
+   "duration": 0.16666666666666666,
+   "default": 0.0,
+   "clip": "seat_ps",
+   "description": "Passenger seat manual slide"
+  },
+  "orbit": {
+   "lo": 0,
+   "hi": 360,
+   "frames": 72,
+   "duration": 3.0,
+   "default": 0.0,
+   "clip": "orbit",
+   "description": "Exterior orbit camera angle deg"
+  }
+ },
+ "switches": {
+  "ac": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "A/C key indicator"
+  },
+  "screen_on": {
+   "default": 1.0,
+   "lo": 0.0,
+   "hi": 1.0,
+   "description": "Displays on/off"
+  }
+ },
+ "emission": {
+  "materials": {
+   "V4 | Infotainment_display_demo": {
+    "terms": {
+     "screen_on": 1.5
+    },
+    "export_strength": 1.5,
+    "default_strength": 1.5
+   },
+   "V4 | Cluster_display_demo": {
+    "terms": {
+     "screen_on": 1.4
+    },
+    "export_strength": 1.4,
+    "default_strength": 1.399999976158142
+   },
+   "ICON_AUTO": {
+    "terms": {
+     "ac": 6.0
+    },
+    "export_strength": 6.0,
+    "default_strength": 6.0
+   }
+  },
+  "rule": "strength = base + sum(weight * product of the controls named in the key); viewer intensity = loaded intensity * strength / export_strength"
+ },
+ "ambient": null,
+ "visibility": {},
+ "ui_pages": null,
+ "cameras": [
+  "V4 | Bonnet bay inspection",
+  "V4 | Boot inspection",
+  "V4 | Cockpit",
+  "V4 | Exterior orbit",
+  "V4 | Front console",
+  "V4 | Front storage and ports",
+  "V4 | Infotainment",
+  "V4 | POV driver",
+  "V4 | POV front passenger",
+  "V4 | POV rear left seat",
+  "V4 | POV rear right seat",
+  "V4 | Rear console",
+  "V4 | Rear vent and USB",
+  "V4 | Steering"
+ ],
+ "wheel_roll_note": "wheel_roll clip covers one revolution; viewers wrap value modulo 1",
+ "excluded_non_vehicle": [
+  "V6 | Showroom ceiling",
+  "V6 | Showroom floor",
+  "V6 | Showroom light panel",
+  "V6 | Showroom light panel.001",
+  "V6 | Showroom light panel.002",
+  "V6 | Showroom light panel.003",
+  "V6 | Showroom light panel.004",
+  "V6 | Showroom light panel.005",
+  "V6 | Showroom light panel.006",
+  "V6 | Showroom light panel.007",
+  "V6 | Showroom light panel.008",
+  "V6 | Showroom light panel.009",
+  "V6 | Showroom light panel.010",
+  "V6 | Showroom light panel.011",
+  "V6 | Showroom light panel.012",
+  "V6 | Showroom light panel.013",
+  "V6 | Showroom light panel.014",
+  "V6 | Showroom light panel.015",
+  "V6 | Showroom wall",
+  "V6 | Showroom wall.001",
+  "V6 | Showroom wall.002",
+  "V6 | Showroom wall.003",
+  "V6 | Showroom window band",
+  "V6 | Showroom window band.001"
+ ]
+}
