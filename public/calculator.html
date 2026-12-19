@@ -833,9 +833,9 @@ body{
       <span>JENIS DEPOSIT</span>
     </div>
     <div class="row-control select-wrap">
-      <select id="select-deposit" class="field-select">
-        <option value="0">Full Loan</option>
-        <option value="10" selected>10%</option>
+      <select id="select-deposit" class="field-select" autocomplete="off">
+        <option value="0" selected>Full Loan</option>
+        <option value="10">10%</option>
         <option value="20">20%</option>
         <option value="30">30%</option>
         <option value="40">40%</option>
@@ -860,7 +860,7 @@ body{
         <span>CUSTOM (RM)</span>
       </div>
       <div class="row-control">
-        <input id="input-custom-deposit" type="number" class="field-input" placeholder="0" min="0" />
+        <input id="input-custom-deposit" type="number" class="field-input" placeholder="0" min="0" autocomplete="off" />
       </div>
     </div>
   </div>
@@ -1075,7 +1075,7 @@ var CAR_MODELS = [
      {name:"PHEV Premium Plus", otr:134159, ins:4359}]}
 ];
 
-var state = {modelId:"saga",variantIdx:0,otrMode:"dengan",rebateByVariant:{},colourByModel:{},depositSel:"10",customDeposit:0,loanYears:9,interestPct:2.28,ncdPct:0};
+var state = {modelId:"saga",variantIdx:0,otrMode:"dengan",rebateByVariant:{},colourByModel:{},depositSel:"0",customDeposit:0,loanYears:9,interestPct:2.28,ncdPct:0};
 function _rebateKey(){return state.modelId+'_'+state.variantIdx;}
 function _getRebate(){return state.rebateByVariant[_rebateKey()]||0;}
 
@@ -1935,6 +1935,8 @@ function render(){
     document.getElementById("input-rebate").value=_getRebate()||'';
     _lastRenderedRebateKey=currentRebateKey;
   }
+  /* Deposit selection is controlled by the same state used for calculations. */
+  document.getElementById("select-deposit").value=state.depositSel;
   /* custom row */
   document.getElementById("custom-row").classList.toggle("visible",state.depositSel==="custom");
   /* tabs */
@@ -2131,6 +2133,11 @@ function init(){
 function start(){
   // Jadual harga berfungsi serta-merta, tanpa menunggu CDN atau pangkalan data.
   init();
+  // Browser form restoration must not leave the deposit display out of sync.
+  window.addEventListener("pageshow",function(){
+    document.getElementById("select-deposit").value=state.depositSel;
+    document.getElementById("input-custom-deposit").value=state.customDeposit||"";
+  });
   var sdk=document.getElementById("supabase-sdk");
   function loadMedia(){
     if(!window.supabase||!window.supabase.createClient)return;
