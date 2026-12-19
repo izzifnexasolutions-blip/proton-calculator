@@ -166,6 +166,7 @@
     return globalPromise=globalRequest('get').then(function(r){
       if(!globalLoaded||Number(r.version)!==globalVersion||force)applyRemoteConfig(r.config,r.version,!!force);
       globalLoaded=true;refreshGlobalUI();
+      if(statusEl&&statusEl.textContent==='Memuatkan tetapan pusat…')setStatus('','');
     }).catch(function(){
       setStatus('Tetapan pusat tidak dapat dimuatkan. Semak internet dan cuba lagi.','err');
     }).finally(function(){globalLoading=false;});

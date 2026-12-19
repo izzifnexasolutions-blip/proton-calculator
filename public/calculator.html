@@ -2189,7 +2189,7 @@ if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded"
   function launch(){
     if(pending||window.pgPoster)return;
     button.setAttribute('aria-busy','true');button.disabled=true;button.textContent='Memuatkan poster…';
-    pending=(document.getElementById('pg-style')?Promise.resolve():loadAsset('link','/poster-generator-v20261219.css','pg-style')).then(function(){return loadAsset('script','/poster-generator-v20261219.js');});
+    pending=(document.getElementById('pg-style')?Promise.resolve():loadAsset('link','/poster-generator-v20261219.css','pg-style')).then(function(){return loadAsset('script','/poster-generator-v20261219.js?v=2');});
     pending.then(function(){
       if(!window.pgPoster)throw Error('Generator poster belum tersedia');
       button.removeEventListener('click',launch);button.textContent=label;button.disabled=false;button.removeAttribute('aria-busy');
