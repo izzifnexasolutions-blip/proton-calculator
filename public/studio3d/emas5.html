@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#0b111b">
   <title>Proton e.MAS 5 | 3D Car Studio</title>
   <script type="importmap">{"imports":{"three":"../showroom3d/vendor/three/build/three.module.js","three/addons/":"../showroom3d/vendor/three/jsm/"}}</script>
+<link rel="modulepreload" href="../showroom3d/vendor/three/build/three.module.js">
+<link rel="modulepreload" href="../showroom3d/vendor/three/build/three.core.js">
   <style>
     :root{color-scheme:dark;font-family:Montserrat,Inter,system-ui,-apple-system,sans-serif}
     *{box-sizing:border-box}body{margin:0;background:#080e17;color:#f8f9fc}
@@ -131,7 +133,7 @@
     import {DRACOLoader} from "three/addons/loaders/DRACOLoader.js";
     import {createExplorer} from "./emas5-explore.js";
     import {createUnifiedBodyPaint} from "./emas5-paint.js";
-    import {createRenderQuality} from "../showroom3d/render-quality.js";
+    import {createRenderQuality} from "../showroom3d/render-quality.js?v=20261219speed3";
     const $=id=>document.getElementById(id);
     const colors=[
       {name:"Moonstone White",hex:"#eeeae4"},
@@ -220,7 +222,7 @@
     }
     function init3D(){
       if(renderer)return true;
-      try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance",preserveDrawingBuffer:false});}catch(e){try{renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:"default",preserveDrawingBuffer:false});}catch{status("Peranti tidak menyokong WebGL: "+e.message,"error");showEmpty("WebGL tidak tersedia","Gunakan pelayar yang menyokong grafik 3D.");return false;}}
+      try{renderer=new THREE.WebGLRenderer({antialias:!(matchMedia('(pointer: coarse)').matches&&((navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4)),alpha:true,powerPreference:"high-performance",preserveDrawingBuffer:false});}catch(e){try{renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:"default",preserveDrawingBuffer:false});}catch{status("Peranti tidak menyokong WebGL: "+e.message,"error");showEmpty("WebGL tidak tersedia","Gunakan pelayar yang menyokong grafik 3D.");return false;}}
       quality=createRenderQuality(renderer,stage,queueFrame);quality.resize();
       $("quality").addEventListener("change",e=>{quality.setMode(e.target.value);queueFrame()});
       renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();contextLost=true;showEmpty("Grafik 3D terhenti","Tekan Muat semula 3D untuk cuba lagi.");$("retry-3d").hidden=false;});

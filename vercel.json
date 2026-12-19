@@ -27,6 +27,27 @@
       "dest": "/showroom3d/index.html"
     },
     {
+      "src": "^/poster-generator-v20261219\\.(js|css)$",
+      "headers": {
+        "Cache-Control": "public, max-age=86400"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/showroom3d/vendor/three/.*$",
+      "headers": {
+        "Cache-Control": "public, max-age=86400"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/showroom3d/.*\\.glb$",
+      "headers": {
+        "Cache-Control": "public, max-age=3600"
+      },
+      "continue": true
+    },
+    {
       "handle": "filesystem"
     }
   ]

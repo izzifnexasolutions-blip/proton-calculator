@@ -42,19 +42,24 @@ export function createWorld(renderer, scene) {
   const backMat = new THREE.MeshBasicMaterial({ map: backTex, side: THREE.BackSide, fog: false });
   const back = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 9, 128, 1, true), backMat); back.position.y = 4.468; studio.add(back);
   const stripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xdfeeff).multiplyScalar(1.6), fog: false });
-  for (let i = 0; i < 16; i++) {   // light columns on the backdrop
-    const a = (i / 16) * Math.PI * 2 + 0.1, s = new THREE.Mesh(new THREE.BoxGeometry(0.09, 5.2, 0.04), stripMat);
-    s.position.set(Math.sin(a) * 13.85, 3.1, Math.cos(a) * 13.85); s.rotation.y = a; studio.add(s);
-  }
+  const columns=new THREE.InstancedMesh(new THREE.BoxGeometry(.09,5.2,.04),stripMat,16),dummy=new THREE.Object3D();
+  for(let i=0;i<16;i++){const a=i/16*Math.PI*2+.1;dummy.position.set(Math.sin(a)*13.85,3.1,Math.cos(a)*13.85);dummy.rotation.y=a;dummy.updateMatrix();columns.setMatrixAt(i,dummy.matrix);}columns.instanceMatrix.needsUpdate=true;studio.add(columns);
   const halo = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.05, 8, 160), stripMat); halo.rotation.x = Math.PI / 2; halo.position.y = 6.2; studio.add(halo);
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(13.95, 13.95, 0.25, 128, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fc8ff, side: THREE.BackSide, transparent: true, opacity: 0.18 }));
   skirt.position.y = 0.09; studio.add(skirt);
 
+  const room=new RoomEnvironment();const envStudio=pmrem.fromScene(room, .04).texture;room.dispose();
+  let outdoor,ground,groundMat,roads,skyDay,skyNight,skyMat,hillMat,fogDay,fogNight,envOut,roadX=0,roadZ=0;
+  W.road='pad';
+  W.setRoad=kind=>{W.road=kind||'pad';if(roads){W.road=roads.set(kind);ground.visible=W.road==='pad';roads.setNight(W.night);}};
+  W.setRoadPosition=(x,z)=>{roadX=x;roadZ=z;if(roads)roads.position(x,z);};
+  W.resetRoad=()=>{for(const {tex} of W.scrollTex)tex.offset.set(0,0);W.setRoadPosition(0,0);};
+  function ensureOutdoor(){if(outdoor)return;
   // ---------------- OUTDOOR test pad
-  const outdoor = new THREE.Group(); scene.add(outdoor);
+  outdoor = new THREE.Group(); scene.add(outdoor);
   const asphalt = canvasTex(1024, 1024, (g, w, h) => {
     g.fillStyle = '#4a4d51'; g.fillRect(0, 0, w, h); const r = rnd(11);
-    for (let i = 0; i < 60000; i++) { const v = 52 + r() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v + 3},0.55)`; g.fillRect(r() * w, r() * h, 2, 2); }
+    for (let i = 0; i < 18000; i++) { const v = 52 + r() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v + 3},0.55)`; g.fillRect(r() * w, r() * h, 2, 2); }
     for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(30,32,35,0.25)'; g.beginPath(); g.ellipse(r() * w, r() * h, 30 + r() * 90, 12 + r() * 40, r() * 3, 0, 7); g.fill(); }
     g.fillStyle = '#e9e9e4';                               // one tile = 20 m → 51.2 px per metre
     g.fillRect(0, 0, w, 7); g.fillRect(0, 0, 7, h);        // grid edges (0.14 m)
@@ -64,20 +69,16 @@ export function createWorld(renderer, scene) {
     g.fillRect(w * 0.75 - 3, h * 0.75 - 40, 6, 80); g.fillRect(w * 0.75 - 40, h * 0.75 - 3, 80, 6);
   });
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.repeat.set(50, 50); asphalt.anisotropy = aniso;
-  const groundMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, metalness: 0 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), groundMat); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.003; outdoor.add(ground);
+  groundMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, metalness: 0 });
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), groundMat); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.003; outdoor.add(ground);
   W.scrollTex.push({ tex: asphalt, perM: 50 / 1000 });
-  const roads=createRoadScenes(outdoor);
-  W.setRoad=(kind)=>{W.road=roads.set(kind);ground.visible=W.road==='pad';roads.setNight(W.night);};
-  W.setRoadPosition=(x,z)=>roads.position(x,z);
-  W.resetRoad=()=>{for(const {tex} of W.scrollTex)tex.offset.set(0,0);roads.position(0,0);};
-  W.road='pad';
-  const skyDay = canvasTex(16, 512, (g, w, h) => grad(g, h, [[0, '#2a64a8'], [0.3, '#5d97cf'], [0.47, '#b9d4ea'], [0.5, '#e3ebf1'], [0.52, '#b7bcbf'], [1, '#7c8186']], w));
-  const skyNight = canvasTex(1024, 512, (g, w, h) => {
+  roads=createRoadScenes(outdoor);
+  skyDay = canvasTex(16, 512, (g, w, h) => grad(g, h, [[0, '#2a64a8'], [0.3, '#5d97cf'], [0.47, '#b9d4ea'], [0.5, '#e3ebf1'], [0.52, '#b7bcbf'], [1, '#7c8186']], w));
+  skyNight = canvasTex(1024, 512, (g, w, h) => {
     grad(g, h, [[0, '#03050b'], [0.4, '#0b1426'], [0.5, '#1c2638'], [0.52, '#121519'], [1, '#08090b']], w); const r = rnd(3);
     for (let i = 0; i < 900; i++) { const y = r() * h * 0.46; g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.7})`; g.fillRect(r() * w, y, r() < 0.1 ? 2 : 1, 1); }
   });
-  const skyMat = new THREE.MeshBasicMaterial({ map: skyDay, side: THREE.BackSide, fog: false, depthWrite: false });
+  skyMat = new THREE.MeshBasicMaterial({ map: skyDay, side: THREE.BackSide, fog: false, depthWrite: false });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 48, 24), skyMat); outdoor.add(sky);
   const hills = canvasTex(2048, 256, (g, w, h) => {
     const r = rnd(21);
@@ -86,18 +87,22 @@ export function createWorld(renderer, scene) {
     ridge(120, 26, 'rgba(126,146,170,0.9)', 16); ridge(165, 18, 'rgba(92,112,118,0.95)', 10); ridge(215, 9, 'rgba(58,78,62,1)', 5);
   });
   hills.wrapS = THREE.RepeatWrapping; hills.repeat.set(3, 1);
-  const hillMat = new THREE.MeshBasicMaterial({ map: hills, transparent: true, side: THREE.DoubleSide, fog: false, depthWrite: false });
+  hillMat = new THREE.MeshBasicMaterial({ map: hills, transparent: true, side: THREE.DoubleSide, fog: false, depthWrite: false });
   const hillRing = new THREE.Mesh(new THREE.CylinderGeometry(440, 440, 46, 96, 1, true), hillMat); hillRing.position.y = 14; outdoor.add(hillRing);
   sky.renderOrder = -2; hillRing.renderOrder = -1;
-  const fogDay = new THREE.Fog(0xd7e3ec, 80, 430), fogNight = new THREE.Fog(0x0b0f16, 40, 300);
+  fogDay = new THREE.Fog(0xd7e3ec, 80, 430); fogNight = new THREE.Fog(0x0b0f16, 40, 300);
 
   // ---------------- reflection maps
-  const envStudio = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   const es = new THREE.Scene();
   es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ map: skyDay, side: THREE.BackSide })));
   const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.9).multiplyScalar(40) }));
   sunDisc.position.set(18, 36, 22); es.add(sunDisc);
-  const envOut = pmrem.fromScene(es, 0.02).texture;
+  envOut = pmrem.fromScene(es, 0.02).texture;
+
+  roads.set(W.road);ground.visible=W.road==='pad';roads.position(roadX,roadZ);
+  es.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+  pmrem.dispose();
+  }
 
   // ---------------- contact shadow + lamp lights (follow the car's yaw)
   const shTex = canvasTex(256, 512, (g) => {
@@ -113,14 +118,13 @@ export function createWorld(renderer, scene) {
   W.tail = rearSpot(0xff1622, 0.9, 6, 0.95); W.rev = rearSpot(0xf4f7ff, 0.55, 8, 0.8);
 
   function apply() {
-    const n = W.night, st = W.env === 'studio'; roads.setNight(n);
-    studio.visible = st; outdoor.visible = !st;
+    const n=W.night,st=W.env==='studio';if(!st)ensureOutdoor();if(roads)roads.setNight(n);
+    studio.visible=st;if(outdoor)outdoor.visible=!st;
     scene.environment = st ? envStudio : envOut;
     scene.fog = st ? null : (n ? fogNight : fogDay);
     scene.background = new THREE.Color(st ? 0x0a0b0d : (n ? 0x05070c : 0xb9d4ea));
-    skyMat.map = n ? skyNight : skyDay; skyMat.needsUpdate = true;
-    hillMat.color.setScalar(n ? 0.22 : 1);
-    backMat.color.setScalar(n ? 0.35 : 1); sFloorMat.color.setScalar(n ? 0.45 : 1); groundMat.color.setScalar(n ? 0.5 : 1);
+    if(outdoor){const sky=n?skyNight:skyDay;if(skyMat.map!==sky){skyMat.map=sky;skyMat.needsUpdate=true;}hillMat.color.setScalar(n?.22:1);groundMat.color.setScalar(n?.5:1);}
+    backMat.color.setScalar(n ? 0.35 : 1); sFloorMat.color.setScalar(n ? 0.45 : 1);
     stripMat.color.set(0xdfeeff).multiplyScalar(n ? 0.7 : 1.6);
     sun.intensity = st ? (n ? 0.15 : 1.6) : (n ? 0.45 : 2.6); hemi.intensity = st ? (n ? 0.08 : 0) : (n ? 0.35 : 0.7);   // night = moonlight
     sun.color.set(n ? 0xa9bbff : 0xffffff); hemi.color.set(n ? 0x6f86c8 : 0xcfe3ff);

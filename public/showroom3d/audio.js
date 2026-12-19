@@ -9,7 +9,7 @@ export function createAudio() {
   const gain = (v, to) => { const g = C.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const filt = (type, f, q, to) => { const b = C.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; };
   A.init = () => {
-    if (C) { if (C.state !== 'running') C.resume(); return; }
+    if (C) { if (C.state !== 'running') C.resume().catch(()=>{}); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     C = A.ctx = new AC();
     const comp = C.createDynamicsCompressor(); an = C.createAnalyser(); an.fftSize = 1024;
@@ -31,7 +31,9 @@ export function createAudio() {
     horn = { g: gain(0, master) }; horn.sh = C.createWaveShaper(); horn.sh.curve = curve(3); horn.sh.connect(horn.g);
     horn.f = filt('lowpass', 2600, 1.2, horn.sh); horn.a = osc('sawtooth', 415, horn.f); horn.b = osc('sawtooth', 502, horn.f);
   };
-  const set = (p, v, tc = 0.05) => p.setTargetAtTime(v, C.currentTime, tc);
+  const targets=new WeakMap();
+  const set=(p,v,tc=.05)=>{if(targets.has(p)&&Math.abs(targets.get(p)-v)<Math.max(.0001,Math.abs(v)*.001))return;targets.set(p,v);p.setTargetAtTime(v,C.currentTime,tc);};
+  A.suspend=()=>{if(C?.state==='running')C.suspend().catch(()=>{});};
   // s: { ready, v (m/s), thr, engine, rpm, horn }
   A.update = (s) => {
     if (!C) return; const sp = Math.abs(s.v);
@@ -59,3 +61,4 @@ export function createAudio() {
   A.state = () => ({ ctx: C ? C.state : 'none', on: A.on, vol: A.vol, level: +A.level().toFixed(4), ...A.st });
   return A;
 }
+

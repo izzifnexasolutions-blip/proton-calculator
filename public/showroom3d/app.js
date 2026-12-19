@@ -8,10 +8,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createWorld } from './world.js?v=20261219drive2';
+import { createWorld } from './world.js?v=20261219speed3';
 import { createDrive, driveStep } from './drive.js?v=20261219drive2';
-import { createAudio } from './audio.js';
-import { createRenderQuality } from './render-quality.js';
+import { createAudio } from './audio.js?v=20261219speed3';
+import { createRenderQuality } from './render-quality.js?v=20261219speed3';
 import { createEnergy, stepEnergy, energyLimits, PROFILES, REGEN } from './drive-energy.js';
 import { ROADS, roadInfo } from './drive-road.js';
 
@@ -26,16 +26,20 @@ const rm = (n) => Math.round(n).toLocaleString('en-MY');
 
 // ---------- renderer & scene
 let dirty = true, poseDirty = false, lightDirty = false, contextLost = false, cameraMotion = null, lastFrame = 0;
-const invalidate = () => { dirty = true; };
+let frameRequest=0,wakeTimer=0,inFrame=false,loopStarted=false,idleAudioTimer=0;
+function stopFrames(){if(frameRequest)cancelAnimationFrame(frameRequest);clearTimeout(wakeTimer);frameRequest=wakeTimer=0;lastFrame=0;}
+function requestFrame(){if(!loopStarted||!api.ready||contextLost||document.hidden||inFrame||frameRequest)return;clearTimeout(wakeTimer);wakeTimer=0;frameRequest=requestAnimationFrame(loop);}
+function wakeLater(ms){if(!wakeTimer&&!frameRequest&&!document.hidden&&api.ready)wakeTimer=setTimeout(()=>{wakeTimer=0;requestFrame();},ms);}
+const invalidate = () => { dirty = true; requestFrame(); };
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }); }
+try { renderer = new THREE.WebGLRenderer({ antialias: !(matchMedia('(pointer: coarse)').matches && ((navigator.deviceMemory||8)<=4 || (navigator.hardwareConcurrency||8)<=4)), powerPreference: 'high-performance', preserveDrawingBuffer: false }); }
 catch (e) {
   // Some integrated GPUs reject the antialias/high-performance context. Retry once with simpler settings.
   try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'default', preserveDrawingBuffer: false }); }
   catch { $('loadname').textContent = 'Grafik 3D tidak tersedia'; $('progtxt').textContent = 'Cuba pelayar atau peranti yang menyokong WebGL 2.'; $('loadback').hidden = false; throw e; }
 }
 const quality = createRenderQuality(renderer, view, invalidate);
-renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; $('panel').inert = true; $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Grafik 3D terhenti'; $('progtxt').textContent = 'Tekan muat semula untuk pulihkan paparan.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; stopFrames(); AU.suspend(); $('panel').inert = true; $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Grafik 3D terhenti'; $('progtxt').textContent = 'Tekan muat semula untuk pulihkan paparan.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });
 renderer.domElement.addEventListener('webglcontextrestored', () => { location.reload(); });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Paparan model 3D interaktif');view.prepend(renderer.domElement);
@@ -63,7 +67,7 @@ const tl = new THREE.TextureLoader();
 
 // ---------- per-variant state
 let CATALL, CAT, V, man, rig = null, root, mixer, gltf, actions = {}, mats = {}, I0 = {}, rolling = false, tweens = {}, pageTex = [], screenMats = [], overlays = [], paintMats = [], paint0 = [];
-const clock = new THREE.Clock();
+
 let lightControls = new Set(), visibilityNodes = [];
 const HOME = { pos: new THREE.Vector3(5.8, 2.2, 7.0), tgt: new THREE.Vector3(0, 0.75, 0) };   // glTF: front = +Z, left = +X
 const LABEL = { door_fr: 'Pintu depan kanan (pemandu)', door_fl: 'Pintu depan kiri', door_rr: 'Pintu belakang kanan', door_rl: 'Pintu belakang kiri', bonnet: 'Bonet',
@@ -115,7 +119,7 @@ function applyLights(blink = true) {
 }
 function updVent() { for (const k of ['vent_dr', 'vent_ps']) { const b = $('sw_' + k); if (b) { const l = Math.round(api.values[k] ?? 0); b.textContent = (k === 'vent_dr' ? 'Pengudaraan pemandu ' : 'Pengudaraan penumpang ') + l + '/3'; b.setAttribute('aria-pressed', l > 0); } } }
 function setSwitch(k, v) {
-  if (!hasSw(k)) return; api.values[k] = +v; if (k === 'vent_dr' || k === 'vent_ps') updVent(); const b = $('sw_' + k); if (b) b.setAttribute('aria-pressed', +v >= 0.5);
+  if (!hasSw(k)) return; api.values[k] = +v; if(+v>=.5 && ['turn_l','turn_r','hazard'].includes(k))AU.init(); if (k === 'vent_dr' || k === 'vent_ps') updVent(); const b = $('sw_' + k); if (b) b.setAttribute('aria-pressed', +v >= 0.5);
   if (k === 'ambient_hue') { $('hue').value = v; $('hueidx').textContent = Math.round(v * 255) + ' / 255'; } if (k === 'ui_page') setPage(v); applyLights(blinkPhase());
 }
 function setPage(i) {
@@ -123,7 +127,7 @@ function setPage(i) {
   for (const m of screenMats) { if (m.userData.slotMap) m.map = pageTex[i] || m.userData.originalMap; if (m.userData.slotEm) m.emissiveMap = pageTex[i] || m.userData.originalEm; }
   document.querySelectorAll('#pages button').forEach((b, j) => b.setAttribute('aria-pressed', j === i));
 }
-const blinkPhase = () => (clock.elapsedTime * 1.5) % 1 < 0.55;
+const blinkPhase = () => (performance.now() * .0015) % 1 < 0.55;
 
 // ---------- paint colour (one paint material in every variant)
 function setColour(name) {
@@ -227,7 +231,7 @@ function zoom(f) {   // dolly toward / away from the orbit target, inside the cu
   if (api.follow) return; cancelCameraMotion(); const off = cam.position.clone().sub(orbit.target);
   cam.position.copy(orbit.target).add(off.setLength(THREE.MathUtils.clamp(off.length() * f, orbit.minDistance, orbit.maxDistance))); orbit.update();
 }
-function setAutoRotate(on) { cancelCameraMotion(); orbit.autoRotate = !!on; $('autorot').setAttribute('aria-pressed', !!on); }
+function setAutoRotate(on) { cancelCameraMotion(); orbit.autoRotate = !!on; invalidate(); $('autorot').setAttribute('aria-pressed', !!on); }
 // "Ikut kursor" mode: click the view once → the car follows the mouse (no button held); click again → it lets go and stays put.
 // Dragging still rotates 1:1 and the mouse wheel zooms toward the cursor in every mode. Touch keeps the normal one-finger rotate.
 let hoverRot = false, hoverOn = false, hoverRef = null, downAt = null;
@@ -279,7 +283,7 @@ function poseRig() {   // angle: wheel roll (rad, + = rolling forward); steer: -
 const setText=(id,value)=>{const el=$(id); if(el&&el.textContent!==String(value))el.textContent=value;};
 function releaseDriveControls(){
   for(const k in D.input)D.input[k]=false;
-  D.reverseHold=0;hornHeld.key=hornHeld.btn=false;D.rev=0;
+  D.reverseHold=0;hornHeld.key=hornHeld.btn=false;D.rev=0;requestFrame();
   document.querySelectorAll('#hud button.on,#horn.on,#revbtn.on').forEach(el=>el.classList.remove('on'));
 }
 function updateDriveHUD(){
@@ -348,13 +352,13 @@ function resetYaw() { invalidate(); D.yaw = 0; if (root) root.rotation.y = 0; W.
 function toggleEngine(on = !D.engineForced) {
   if(on&&E&&(!E.phev||E.fuel<=0)){toast('Enjin petrol tidak tersedia');return;}
   if(on&&D.mode==='ev')setPower('hibrid');
-  AU.init(); const was = D.engine; D.engineForced = !!on; if (D.engineForced && !was) AU.crank();
+  if(on)AU.init(); requestFrame(); const was = D.engine; D.engineForced = !!on; if (D.engineForced && !was) AU.crank();
   $('engbtn').setAttribute('aria-pressed', D.engineForced); $('engbtn').textContent = D.engineForced ? 'Matikan enjin petrol' : 'Hidupkan enjin petrol';
 }
 function setPower(mode) { if(mode==='ev'&&D.engineForced)toggleEngine(false); D.mode = mode === 'ev' ? 'ev' : 'hibrid'; $('power-quick').value=D.mode; document.querySelectorAll('#pwrseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === D.mode)); }
 function holdBtn(el, on, off) {
-  const down = (e) => { e.preventDefault(); AU.init(); try { el.setPointerCapture(e.pointerId); } catch {} el.classList.add('on'); on(); };
-  const up = () => { if (!el.classList.contains('on')) return; el.classList.remove('on'); off(); };
+  const down = (e) => { e.preventDefault(); AU.init(); try { el.setPointerCapture(e.pointerId); } catch {} el.classList.add('on'); on(); requestFrame(); };
+  const up = () => { if (!el.classList.contains('on')) return; el.classList.remove('on'); off(); requestFrame(); };
   el.addEventListener('pointerdown', down); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, up);
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
@@ -367,6 +371,7 @@ function simStep(dt) {
   const r = driveStep(D, dt);
   if(D.on&&E)stepEnergy(E,{dt,oldV,v:D.v,distance:r.distance,engine:D.engine,throttle:D.thr,regen:D.regen,ac:$('drive-ac').checked,regenerating:!D.input.up||D.input.down});
   if (r.dist || r.dyaw) {
+    invalidate();
     root.rotation.y = D.yaw; W.setYaw(D.yaw); W.scroll(-r.dx, -r.dz); W.setRoadPosition(D.x,D.z);
     if (r.dyaw && !api.follow && (D.follow || api.mode === 'int')) {   // keep the view locked to the car while it turns
       const c = Math.cos(r.dyaw), s = Math.sin(r.dyaw);
@@ -580,12 +585,16 @@ async function loadVariant(key, opts = {}) {
   const keepCam = opts.keepCam && api.camera; const prevCam = api.camera;
   $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Memuatkan ' + CAT.model.name + ' ' + (nv.label || nv.name) + '…'; $('prog').style.width = '0%';
   try {
-    const response = await fetch(nv.manifest); if (!response.ok) throw new Error('Fail konfigurasi tidak tersedia (' + response.status + ')');
-    const nman = await response.json();
-    const g = await loader.loadAsync(nv.glb, e => { const p = e.total ? e.loaded / e.total : 0; $('prog').style.width = (100 * p).toFixed(0) + '%'; $('progtxt').textContent = e.total ? `${Math.round(100 * p)}% daripada ${(e.total / 1048576).toFixed(1)} MB` : `${(e.loaded / 1048576).toFixed(1)} MB`; });
+    const manifestTask = fetch(nv.manifest).then(async response=>{if(!response.ok)throw new Error('Fail konfigurasi tidak tersedia ('+response.status+')');const nman=await response.json();let ptex=[];if(nman.ui_pages&&nv.pagesDir)ptex=await Promise.all(nman.ui_pages.images.map(src=>tl.loadAsync(nv.pagesDir+src).then(t=>{t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}).catch(()=>null)));return {nman,ptex};});
+    const modelTask = loader.loadAsync(nv.glb, e => { const p = e.total ? e.loaded / e.total : 0; $('prog').style.width = (100 * p).toFixed(0) + '%'; $('progtxt').textContent = e.total ? `${Math.round(100 * p)}% daripada ${(e.total / 1048576).toFixed(1)} MB` : `${(e.loaded / 1048576).toFixed(1)} MB`; });
+    const [mRes,gRes]=await Promise.allSettled([manifestTask,modelTask]);
+    if(mRes.status==='rejected'||gRes.status==='rejected'){
+      if(mRes.status==='fulfilled')for(const t of mRes.value.ptex)t?.dispose();
+      if(gRes.status==='fulfilled'){const gs=new Set(),ms=new Set(),ts=new Set();gRes.value.scene.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(const m of [].concat(o.material||[]))ms.add(m);}});for(const m of ms){for(const t of Object.values(m))if(t?.isTexture)ts.add(t);m.dispose();}for(const g of gs)g?.dispose();for(const t of ts)t.dispose();}
+      throw (mRes.status==='rejected'?mRes.reason:gRes.reason);
+    }
+    const {nman,ptex}=mRes.value,g=gRes.value;
     $('loadname').textContent = 'Menyediakan model & bahan 3D…'; $('prog').style.width = '100%'; $('progtxt').textContent = 'Hampir siap';
-    let ptex = [];
-    if (nman.ui_pages && nv.pagesDir) ptex = await Promise.all(nman.ui_pages.images.map(src => tl.loadAsync(nv.pagesDir + src).then(t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch(() => null)));
     disposeRoot(); tweens = {}; api.values = {}; actions = {}; mats = {}; I0 = {};
     V = nv; man = nman; gltf = g;
     if (nv.yawFix) { root = new THREE.Group(); root.name = 'showroom_yaw'; g.scene.rotation.y = nv.yawFix; root.add(g.scene); } else root = g.scene;   // EV export faces +X; the showroom frame faces +Z
@@ -617,7 +626,7 @@ async function loadVariant(key, opts = {}) {
     else useCamera(keepCam ? prevCam : (opts.cam || 'free'));
     if (poseDirty) { mixer.update(0); poseDirty = false; }
     // Let the progress message paint before the initial GPU shader compilation.
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await new Promise(resolve => setTimeout(resolve, 0));
     if (renderer.compileAsync) { let timer; try { await Promise.race([renderer.compileAsync(scene, cam), new Promise(resolve => { timer = setTimeout(resolve, 1800); })]); } catch {} finally { clearTimeout(timer); } }
     if (contextLost) return; api.ready = true; syncUrl(); invalidate(); frame();
   } catch (e) {
@@ -657,7 +666,7 @@ async function main() {
   initFinance();
   const back = Q.get('back'); if (back && /^(\/(?![\/\\])|https:\/\/(www\.)?farisprotonapp\.com\/|\.\.?\/)/.test(back)) $('back').href = back;
   $('hue').addEventListener('input', e => setSwitch('ambient_hue', +e.target.value));
-  $('roll').onclick = e => { rolling = !rolling; e.target.setAttribute('aria-pressed', rolling); };
+  $('roll').onclick = e => { rolling = !rolling; invalidate(); e.target.setAttribute('aria-pressed', rolling); };
   $('reset').onclick = $('reset2').onclick = () => { setDrive(false); resetTrip(); W.setRoad('pad'); resetYaw(); toggleEngine(false); setAutoRotate(false); reset(); setNight(false); useCamera('free'); };
   document.querySelectorAll('#envseg button').forEach(b => b.onclick = () => setEnv(b.dataset.env));
   document.querySelectorAll('#pwrseg button').forEach(b => b.onclick = () => setPower(b.dataset.mode));
@@ -685,21 +694,20 @@ async function main() {
   $('trip-reset').onclick=$('trip-reset-quick').onclick=()=>{resetTrip();toast('Trip simulasi ditetapkan semula');};
   $('followbtn').onclick = e => { D.follow = !D.follow; e.currentTarget.setAttribute('aria-pressed', D.follow); };
   $('engbtn').onclick = () => toggleEngine();
-  $('soundbtn').onclick = e => { AU.init(); AU.setOn(!AU.on); e.currentTarget.setAttribute('aria-pressed', AU.on); e.currentTarget.textContent = AU.on ? '🔊' : '🔇'; };
-  $('vol').addEventListener('input', e => { AU.init(); AU.setVol(+e.target.value); $('volout').textContent = Math.round(e.target.value * 100) + '%'; });
+  $('soundbtn').onclick = e => { AU.init(); AU.setOn(!AU.on);requestFrame(); e.currentTarget.setAttribute('aria-pressed', AU.on); e.currentTarget.textContent = AU.on ? '🔊' : '🔇'; };
+  $('vol').addEventListener('input', e => { AU.init(); AU.setVol(+e.target.value);requestFrame(); $('volout').textContent = Math.round(e.target.value * 100) + '%'; });
   for (const [id, k] of [['p_left', 'left'], ['p_right', 'right'], ['p_brake', 'down'], ['p_gas', 'up']]) holdBtn($(id), () => { D.input[k] = true; }, () => { D.input[k] = false; });
   for (const id of ['p_horn', 'horn']) holdBtn($(id), () => { hornHeld.btn = true; }, () => { hornHeld.btn = false; });
   holdBtn($('revbtn'), () => { if (!D.engineForced) toggleEngine(true); D.rev = 1; }, () => { D.rev = 0; });
-  addEventListener('pointerdown', () => AU.init(), { capture: true });
   addEventListener('keydown', e => {
-    if (e.target.closest && e.target.closest('input,select,textarea')) return; AU.init();
-    const k = KEYMAP[e.code]; if (k && D.on) { D.input[k] = true; e.preventDefault(); }
-    if (e.code === 'KeyH') hornHeld.key = true;
+    if (e.target.closest && e.target.closest('input,select,textarea')) return;
+    const k = KEYMAP[e.code]; if (k && D.on) { AU.init(); D.input[k] = true; requestFrame(); e.preventDefault(); }
+    if (e.code === 'KeyH') {AU.init();hornHeld.key = true;requestFrame();}
   });
-  addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) D.input[k] = false; if (e.code === 'KeyH') hornHeld.key = false; });
+  addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) D.input[k] = false; if (e.code === 'KeyH') hornHeld.key = false; if(k||e.code==='KeyH')requestFrame(); });
   const releaseInputs = releaseDriveControls;
   addEventListener('blur', releaseInputs);
-  document.addEventListener('visibilitychange', () => { releaseInputs(); lastFrame = 0; quality.sample(performance.now(), false); invalidate(); if (document.hidden) AU.update({ ready: false, v: 0, thr: 0, engine: false, rpm: 0, horn: false }); });
+  document.addEventListener('visibilitychange', () => { releaseInputs(); stopFrames();quality.sample(performance.now(),false);if(document.hidden){AU.update({ready:false,v:0,thr:0,engine:false,rpm:0,horn:false});AU.suspend();}else{if(D.on||D.engineForced||['turn_l','turn_r','hazard'].some(k=>(api.values[k]??0)>=.5))AU.init();invalidate();} });
   if (Q.get('env') === 'luar') setEnv('luar');
   $('m_ext').onclick = () => setMode('ext'); $('m_int').onclick = () => setMode('int');
   $('night').onclick = () => setNight(!night);
@@ -711,7 +719,7 @@ async function main() {
   for (const [k, f] of Object.entries({ man: () => man, root: () => root, mats: () => mats, actions: () => actions, V: () => V, hotspots: () => hsEls, pages: () => pageTex.length, hoverRot: () => hoverRot, hoverOn: () => hoverOn, autoRotate: () => orbit.autoRotate, rig: () => rig, model: () => CAT.model.id, CAT: () => CAT, gltf: () => gltf }))
     Object.defineProperty(api, k, { get: f, enumerable: true });
   Object.assign(api, { energy:()=>E?{...E}:null, setRoad, setProfile, setRegen, resetTrip, setDriveCamera, set: setControl, setSwitch, setPage, tween, reset, useCamera, setMode, setNight, enterCabin, recallMemory, roofToggle, setColour, loadVariant, switchModel, frame, THREE, cam, S,
-    zoom, setAutoRotate, setHoverRot, setHoverEngaged, setEnv, allLights, setDrive, resetYaw, toggleEngine, setPower, orbit, scene, D, W, AU, horn: (on) => { AU.init(); hornHeld.btn = !!on; },
+    zoom, setAutoRotate, setHoverRot, setHoverEngaged, setEnv, allLights, setDrive, resetYaw, toggleEngine, setPower, orbit, scene, D, W, AU, horn: (on) => { if(on)AU.init(); hornHeld.btn = !!on;requestFrame(); },
     busy() { return Object.keys(tweens).length > 0 || api.loading; },
     world(name) { const o = root.getObjectByName(S(name)); o.updateWorldMatrix(true, false); return o.matrixWorld.toArray(); },
     emissive(name) { return (mats[name] || []).map(m => m.emissiveIntensity); },
@@ -723,30 +731,32 @@ async function main() {
 }
 let renderCount = 0;
 const camOffset = new THREE.Vector3(), camSphere = new THREE.Spherical();
-renderer.setAnimationLoop((now) => {
-  clock.getDelta();
-  if (document.hidden || contextLost) { lastFrame = 0; return; }
-  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, .1) : 0; lastFrame = now;
-  let active = false;
-  if (api.ready) {
-    for (const [k, t] of Object.entries(tweens)) { t.t = Math.min(1, (now - t.t0) / 1000 / t.dur); const e = t.t * t.t * (3 - 2 * t.t); setControl(k, t.from + (t.to - t.from) * e); active = true; if (t.t >= 1) delete tweens[k]; }
-    if (rolling) { active = true; setControl('wheel_roll', ((api.values.wheel_roll || 0) + dt * 0.8) % 1); if (rig) { rig.angle = (rig.angle + dt * 0.8 * 2 * Math.PI) % (2 * Math.PI); poseRig(); } }
-    if (D.on || D.engineForced || D.rpm > 1) { simStep(dt); active = active || D.on; }
-    const b = blinkPhase(), signals = ['turn_l','turn_r','hazard'].some(k => (api.values[k] ?? 0) >= .5);
-    if (b !== lastBlink) { lastBlink = b; if (signals) { applyLights(b); if (b) AU.tick(); } }
-    if (poseDirty) { mixer.update(0); poseDirty = false; } if (lightDirty) applyLights(b);
-  }
-  AU.update({ ready: D.on, v: D.v, thr: D.thr, engine: D.engine, rpm: D.rpm, horn: hornOn() });
-  if (api.follow && root && api.ready) { followCam(); active = true; }
-  else if (cameraMotion && api.ready) {
-    const m = cameraMotion, t = Math.min(1, Math.max(0,(now - m.time)/420)), e = t*t*(3-2*t);
-    orbit.target.copy(m.target).lerp(m.dest,e);
-    camSphere.set(THREE.MathUtils.lerp(m.start.radius,m.end.radius,e),THREE.MathUtils.lerp(m.start.phi,m.end.phi,e),THREE.MathUtils.lerp(m.start.theta,m.end.theta,e));
-    cam.position.copy(orbit.target).add(camOffset.setFromSpherical(camSphere)); cam.fov = THREE.MathUtils.lerp(m.fov,m.endFov,e); cam.updateProjectionMatrix(); cam.lookAt(orbit.target);
-    active = true; if (t >= 1) cameraMotion = null;
-  } else if (api.ready) active = orbit.update(dt) || active;
-  if (api.ready && (dirty || active)) {
-    quality.sample(now, active); cam.updateMatrixWorld(); placeHotspots(); renderer.render(scene, cam); renderCount++; dirty = false;
-  } else quality.sample(now, false);
-});
+function loop(now) {
+  frameRequest=0;
+  if(document.hidden||contextLost||!api.ready){lastFrame=0;return;}
+  inFrame=true;
+  const dt=lastFrame?Math.min((now-lastFrame)/1000,.1):1/60;lastFrame=now;
+  let active=false;
+  const signals=['turn_l','turn_r','hazard'].some(k=>(api.values[k]??0)>=.5);
+  try {
+    for (const [k,t] of Object.entries(tweens)){t.t=Math.min(1,(now-t.t0)/1000/t.dur);const e=t.t*t.t*(3-2*t.t);setControl(k,t.from+(t.to-t.from)*e);active=true;if(t.t>=1)delete tweens[k];}
+    if(rolling){active=true;setControl('wheel_roll',((api.values.wheel_roll||0)+dt*.8)%1);if(rig){rig.angle=(rig.angle+dt*.8*2*Math.PI)%(2*Math.PI);poseRig();}}
+    if(D.on||D.engineForced||D.rpm>1)simStep(dt);
+    const b=blinkPhase();if(b!==lastBlink){lastBlink=b;if(signals){applyLights(b);if(b)AU.tick();}}
+    if(poseDirty){mixer.update(0);poseDirty=false;}
+    if(lightDirty)applyLights(b);
+    AU.update({ready:D.on,v:D.v,thr:D.thr,engine:D.engine,rpm:D.rpm,horn:hornOn()});
+    if(api.follow&&root){if(dirty||active)followCam();}
+    else if(cameraMotion){const m=cameraMotion,t=Math.min(1,Math.max(0,(now-m.time)/420)),e=t*t*(3-2*t);orbit.target.copy(m.target).lerp(m.dest,e);camSphere.set(THREE.MathUtils.lerp(m.start.radius,m.end.radius,e),THREE.MathUtils.lerp(m.start.phi,m.end.phi,e),THREE.MathUtils.lerp(m.start.theta,m.end.theta,e));cam.position.copy(orbit.target).add(camOffset.setFromSpherical(camSphere));cam.fov=THREE.MathUtils.lerp(m.fov,m.endFov,e);cam.updateProjectionMatrix();cam.lookAt(orbit.target);active=true;if(t>=1)cameraMotion=null;}
+    else active=orbit.update(dt)||active;
+    if(dirty||active){quality.sample(now,active||Math.abs(D.v)>.02);cam.updateMatrixWorld();placeHotspots();renderer.render(scene,cam);renderCount++;dirty=false;}else quality.sample(now,false);
+  }finally{inFrame=false;}
+  const moving=D.on&&(Math.abs(D.v)>.02||Object.values(D.input).some(Boolean)||Math.abs(D.steer)>.002);
+  const soundActive=D.on||D.engineForced||D.rpm>1||hornOn()||signals;
+  if(soundActive){clearTimeout(idleAudioTimer);idleAudioTimer=0;}else if(!idleAudioTimer&&AU.ctx?.state==='running'){idleAudioTimer=setTimeout(()=>{idleAudioTimer=0;if(!D.on&&!D.engineForced&&D.rpm<=1&&!hornOn()&&!['turn_l','turn_r','hazard'].some(k=>(api.values[k]??0)>=.5))AU.suspend();},420);}
+  if(active||moving||Object.keys(tweens).length||rolling||cameraMotion||orbit.autoRotate||dirty)requestFrame();
+  else if(soundActive)wakeLater(D.on||D.engineForced||D.rpm>1||hornOn()?40:100);
+  else lastFrame=0;
+}
+loopStarted=true;
 main().catch(e => { fail(e); $('loadname').textContent = 'Showroom 3D belum tersedia'; $('progtxt').textContent = 'Cuba muat semula halaman.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });
