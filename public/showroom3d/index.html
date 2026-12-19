@@ -11,11 +11,13 @@
   html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.4 Montserrat, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
   main { display:grid; grid-template-columns:1fr 360px; height:100%; }
   #view { position:relative; min-width:0; overflow:hidden; touch-action:none; }
-  #view canvas { display:block; width:100%; height:100%; }
+  #view canvas { display:block; touch-action:none; width:100%; height:100%; }
   #loader { position:absolute; inset:0; display:grid; place-items:center; background:#0d0f12e8; z-index:5; transition:opacity .4s; }
   #loader[hidden] { display:none; }
   #loader .box { width:min(360px, 80vw); text-align:center; }
   #loader .bar { height:6px; background:#262b33; border-radius:3px; overflow:hidden; margin:12px 0 6px; }
+  #loader a { color:var(--text); display:inline-block; margin:10px; } #loader a[hidden] { display:none; }
+  #quality { color:var(--text); background:#191c22; border:1px solid var(--line); border-radius:6px; font:inherit; padding:7px 5px; }
   #loader .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .15s; }
   #topbar { position:absolute; left:12px; top:12px; right:12px; display:flex; gap:8px; align-items:center; pointer-events:none; z-index:3; flex-wrap:wrap; }
   #topbar > * { pointer-events:auto; }
@@ -25,7 +27,7 @@
   #title { margin-left:auto; padding:6px 10px; background:#000a; border-radius:8px; font-weight:700; }
   #badge { position:absolute; left:12px; bottom:12px; right:12px; padding:4px 8px; background:#000a; border-radius:6px; color:var(--muted); font-size:11px; z-index:3; width:fit-content; max-width:calc(100% - 24px); }
   #toast { position:absolute; left:50%; bottom:48px; transform:translateX(-50%); background:#000d; padding:8px 12px; border-radius:8px; z-index:4; }
-  .hs { position:absolute; transform:translate(-50%,-50%); z-index:2; display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none; }
+  .hs { position:absolute; top:0; left:0; transform:translate(-50%,-50%); z-index:2; display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none; }
   .hs .dot { width:22px; height:22px; border-radius:50%; background:#ffffffe6; color:#7a0d14; font:800 13px/22px system-ui; text-align:center; box-shadow:0 0 0 4px #e5232f55; transition:transform .15s; }
   .hs:hover .dot, .hs:focus-visible .dot { transform:scale(1.15); }
   .hs .lbl { padding:3px 7px; background:#000c; border-radius:5px; font-size:12px; white-space:nowrap; opacity:0; transition:opacity .15s; }
@@ -120,7 +122,7 @@
 <body>
 <main>
   <section id="view" aria-label="Paparan 3D e.MAS 7">
-    <div id="loader" role="status"><div class="box"><div id="loadname">Memuatkan showroom 3D…</div><div class="bar"><i id="prog"></i></div><div id="progtxt" style="color:var(--muted)">0%</div></div></div>
+    <div id="loader" role="status"><div class="box"><div id="loadname">Memuatkan showroom 3D…</div><div class="bar"><i id="prog"></i></div><div id="progtxt" style="color:var(--muted)">0%</div><button id="retry" hidden style="margin-top:12px">Cuba lagi</button><a id="loadback" href="/" hidden>Kembali ke kalkulator</a></div></div></div>
     <div id="topbar">
       <div class="seg" role="group" aria-label="Mod paparan"><button id="m_ext" aria-pressed="true">Luaran</button><button id="m_int" aria-pressed="false">Dalaman</button></div>
       <div class="seg" id="envseg" role="group" aria-label="Latar"><button data-env="studio" aria-pressed="true">Studio</button><button data-env="luar" aria-pressed="false">Luar</button></div>
@@ -133,7 +135,7 @@
       <button id="share" title="Salin pautan ke varian dan warna ini"><span class="i">🔗</span><span class="t"> Kongsi</span></button>
       <button id="fs" title="Skrin penuh" aria-label="Skrin penuh">⛶</button>
       <button id="reset2" title="Tutup semua dan pulihkan kamera"><span class="i">↺</span><span class="t"> Reset</span></button>
-      <div id="title">e.MAS 7 PHEV</div>
+      <select id="quality" aria-label="Kualiti grafik 3D" title="Kualiti grafik"><option value="auto">Auto 3D</option><option value="smooth">Lancar</option><option value="sharp">Tajam</option></select><div id="title">e.MAS 7 PHEV</div>
     </div>
     <div id="zoombar" role="group" aria-label="Kawalan kamera">
       <button id="zin" title="Zoom masuk" aria-label="Zoom masuk">＋</button>
@@ -197,6 +199,7 @@
     <p class="note" id="disclaimer"></p>
   </aside>
 </main>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=20261219smooth"></script>
 </body>
 </html>
+

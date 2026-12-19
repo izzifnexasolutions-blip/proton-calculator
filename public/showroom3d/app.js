@@ -11,6 +11,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createWorld } from './world.js';
 import { createDrive, driveStep } from './drive.js';
 import { createAudio } from './audio.js';
+import { createRenderQuality } from './render-quality.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -22,8 +23,15 @@ addEventListener('error', e => fail(e.message)); addEventListener('unhandledreje
 const rm = (n) => Math.round(n).toLocaleString('en-MY');
 
 // ---------- renderer & scene
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+let dirty = true, poseDirty = false, lightDirty = false, contextLost = false, cameraMotion = null, lastFrame = 0;
+const invalidate = () => { dirty = true; };
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }); }
+catch (e) { $('loadname').textContent = 'Grafik 3D tidak tersedia'; $('progtxt').textContent = 'Cuba pelayar atau peranti yang menyokong WebGL 2.'; $('loadback').hidden = false; throw e; }
+const quality = createRenderQuality(renderer, view, invalidate);
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; $('panel').inert = true; $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Grafik 3D terhenti'; $('progtxt').textContent = 'Tekan muat semula untuk pulihkan paparan.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });
+renderer.domElement.addEventListener('webglcontextrestored', () => { location.reload(); });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const W = createWorld(renderer, scene);   // studio / outdoor surroundings, contact shadow, lamp lights
@@ -31,18 +39,25 @@ const D = createDrive();                  // driving simulator state
 const AU = createAudio();                 // synthesised horn / motor / engine (starts on the first tap or key)
 const ENV_OUT = 0.8, ENV_IN = 0.3; let night = false;
 const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 1500);
-const orbit = new OrbitControls(cam, renderer.domElement); orbit.enableDamping = false; orbit.maxPolarAngle = Math.PI * 0.495;   // no damping: the view follows the finger/mouse 1:1 and stops the moment it is released
+const orbit = new OrbitControls(cam, renderer.domElement); orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.maxPolarAngle = Math.PI * 0.495;
 orbit.rotateSpeed = 1.0; orbit.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 orbit.zoomToCursor = true; orbit.screenSpacePanning = true; orbit.autoRotateSpeed = 1.2;   // free orbit: drag = rotate, wheel/pinch = zoom toward the pointer, right-drag/two fingers = pan
-function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); cam.aspect = r.width / Math.max(1, r.height); cam.updateProjectionMatrix(); }
+let viewW = 0, viewH = 0;
+function resize() { const w = Math.max(1, view.clientWidth), h = Math.max(1, view.clientHeight);
+  quality.resize(); if (w === viewW && h === viewH) return;
+  viewW = w; viewH = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); invalidate();
+}
+orbit.addEventListener('change', invalidate);
+$('quality').addEventListener('change', e => { quality.setMode(e.target.value); invalidate(); });
 addEventListener('resize', resize); new ResizeObserver(resize).observe(view);
-const draco = new DRACOLoader().setDecoderPath('./vendor/three/jsm/libs/draco/gltf/');
+const draco = new DRACOLoader().setDecoderPath('./vendor/three/jsm/libs/draco/gltf/').setWorkerLimit(2);
 const loader = new GLTFLoader().setDRACOLoader(draco);
 const tl = new THREE.TextureLoader();
 
 // ---------- per-variant state
 let CATALL, CAT, V, man, rig = null, root, mixer, gltf, actions = {}, mats = {}, I0 = {}, rolling = false, tweens = {}, pageTex = [], screenMats = [], overlays = [], paintMats = [], paint0 = [];
 const clock = new THREE.Clock();
+let lightControls = new Set(), visibilityNodes = [];
 const HOME = { pos: new THREE.Vector3(5.8, 2.2, 7.0), tgt: new THREE.Vector3(0, 0.75, 0) };   // glTF: front = +Z, left = +X
 const LABEL = { door_fr: 'Pintu depan kanan (pemandu)', door_fl: 'Pintu depan kiri', door_rr: 'Pintu belakang kanan', door_rl: 'Pintu belakang kiri', bonnet: 'Bonet',
   tailgate: 'Pintu but', fuel_door: 'Penutup minyak (kiri)', charge_door: 'Penutup cas (kanan)', mirror_fold: 'Lipat cermin sisi', steer: 'Stereng (+kiri / −kanan)', wheel_roll: 'Putar roda',
@@ -70,21 +85,21 @@ function setControl(k, v) {
   const c = man.controls[k]; if (!c) return;
   v = Math.min(c.hi, Math.max(c.lo, +v)); api.values[k] = v;
   let u = (v - c.lo) / (c.hi - c.lo); if (k === 'wheel_roll') u = ((v % 1) + 1) % 1;
-  const a = actions[k]; if (!a) return; a.time = Math.min(u * c.duration, c.duration - 1e-6); mixer.update(0);
+  const a = actions[k]; if (!a) return; a.time = Math.min(u * c.duration, c.duration - 1e-6); poseDirty = true; if (lightControls.has(k)) lightDirty = true; invalidate();
   const el = $('in_' + k); if (el && +el.value !== v) el.value = v; const o = $('out_' + k); if (o) o.textContent = fmt(k, v);
 }
-function tween(k, to, dur = 1.4) { if (!has(k)) return; tweens[k] = { from: api.values[k] ?? man.controls[k].default, to, t0: performance.now(), dur }; }
+function tween(k, to, dur = 1.4) { if (!has(k)) return; invalidate(); tweens[k] = { from: api.values[k] ?? man.controls[k].default, to, t0: performance.now(), dur }; }
 const toggleOpen = (k) => tween(k, (api.values[k] ?? 0) > 0.5 ? 0 : 1, k === 'tailgate' ? 2.2 : k === 'cargo_cover' ? 1.6 : 1.2);
 
 // ---------- switches: material emission, ambient colour, visibility, screen overlays
 const hsv = (h) => { const f = (n) => { const k = (n + h * 6) % 6; return 1 - Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
 function strengthOf(terms) { let s = 0; for (const [key, w] of Object.entries(terms)) s += key === 'base' ? w : w * key.split('*').reduce((p, c) => p * (api.values[c] ?? 0), 1); return s; }
 function applyLights(blink = true) {
-  if (!man) return;
+  if (!man || !root) return; lightDirty = false; invalidate();
   for (const [name, e] of Object.entries(man.emission.materials)) for (const m of (mats[name] || [])) m.emissiveIntensity = I0[name] * strengthOf(e.terms) / (e.export_strength || 1);
   if (man.ambient) { const rgb = hsv(api.values.ambient_hue ?? 0.58); for (const m of (mats[man.ambient.material] || [])) m.emissive.setRGB(...rgb); }
-  for (const [node, v] of Object.entries(man.visibility || {})) {
-    const o = root.getObjectByName(S(node)); if (!o) continue;
+  for (const { o, v } of visibilityNodes) {
+    if (!o) continue;
     const on = v.controls.some(k => (api.values[k] ?? 0) >= 0.5); const blinker = v.controls.includes('hazard'); o.visible = on && (!blinker || blink);
   }
   for (const o of overlays) o.visible = (api.values.screen_on ?? 1) >= 0.5;
@@ -97,14 +112,15 @@ function setSwitch(k, v) {
   if (k === 'ambient_hue') { $('hue').value = v; $('hueidx').textContent = Math.round(v * 255) + ' / 255'; } if (k === 'ui_page') setPage(v); applyLights(blinkPhase());
 }
 function setPage(i) {
-  if (!pageTex.length) return; const n = pageTex.length; i = ((Math.round(i) % n) + n) % n; api.page = i; api.values.ui_page = i;
-  for (const m of screenMats) { if (m.userData.slotMap) m.map = pageTex[i]; if (m.userData.slotEm) m.emissiveMap = pageTex[i]; m.needsUpdate = true; }
+  if (!pageTex.length) return; invalidate(); const n = pageTex.length; i = ((Math.round(i) % n) + n) % n; api.page = i; api.values.ui_page = i;
+  for (const m of screenMats) { if (m.userData.slotMap) m.map = pageTex[i] || m.userData.originalMap; if (m.userData.slotEm) m.emissiveMap = pageTex[i] || m.userData.originalEm; }
   document.querySelectorAll('#pages button').forEach((b, j) => b.setAttribute('aria-pressed', j === i));
 }
 const blinkPhase = () => (clock.elapsedTime * 1.5) % 1 < 0.55;
 
 // ---------- paint colour (one paint material in every variant)
 function setColour(name) {
+  if (!CAT || !root) return; invalidate();
   const p = CAT.paints.list.find(x => x.name === name) || CAT.paints.list.find(x => x.name === CAT.paints.default);
   api.colour = p.name; paintMats.forEach((m, i) => { if (p.paint) m.color.set(p.paint); else m.color.copy(paint0[i]); });
   document.querySelectorAll('#paints button').forEach(b => b.setAttribute('aria-pressed', b.dataset.name === p.name));
@@ -112,7 +128,21 @@ function setColour(name) {
 }
 
 // ---------- cameras & modes
+function cancelCameraMotion() { cameraMotion = null; orbit.enabled = !api.follow; invalidate(); }
 function useCamera(name) {
+  if (!root || !man) return;
+  cancelCameraMotion(); const fromMode = api.camera ? (api.camera === 'free' || EXTCAM.test(api.camera) ? 'ext' : 'int') : api.mode, from = cam.position.clone(), target = orbit.target.clone(), fov = cam.fov;
+  const damping = orbit.enableDamping; orbit.enableDamping = false; orbit.update();
+  applyCamera(name); orbit.enableDamping = damping; invalidate();
+  if (!api.ready || D.on || fromMode !== 'ext' || api.mode !== 'ext' || matchMedia('(prefers-reduced-motion: reduce)').matches || /Engine|Bonnet|Frunk|Wheel|Cargo|Boot|roof/.test(api.camera || '')) return;
+  if (from.distanceToSquared(cam.position) < .002 && target.distanceToSquared(orbit.target) < .002) return;
+  const start = new THREE.Spherical().setFromVector3(from.clone().sub(target));
+  const end = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target));
+  end.theta = start.theta + Math.atan2(Math.sin(end.theta - start.theta), Math.cos(end.theta - start.theta));
+  cameraMotion = { start, end, target, dest: orbit.target.clone(), fov, endFov: cam.fov, time: performance.now() };
+  cam.position.copy(from); orbit.target.copy(target); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(target);
+}
+function applyCamera(name) {
   api.follow = null;
   if (name === 'free') {
     const k = cam.aspect < 1.2 ? Math.min(2.4, Math.pow(1.2 / cam.aspect, 0.85)) : 1;
@@ -120,7 +150,7 @@ function useCamera(name) {
     orbit.minDistance = 1.2; orbit.maxDistance = 45; orbit.update(); api.camera = name; setMode('ext', false); markCams(name); return;
   }
   if (CAMKEY[name]) name = camFind(CAMKEY[name]) || 'free';
-  if (name === 'free') return useCamera('free');
+  if (name === 'free') return applyCamera('free');
   const P = man.camPoses && man.camPoses[name];
   if (P) {
     const base = gltf.scene; base.updateWorldMatrix(true, false); const inside = !EXTCAM.test(name);
@@ -147,8 +177,8 @@ function followCam() {
   if (cc.isPerspectiveCamera && Math.abs(cam.fov - cc.fov) > 1e-3) { cam.fov = cc.fov; cam.updateProjectionMatrix(); }
 }
 function enterCabin() {
-  if (!man.cabin_entry) return; const E = man.cabin_entry.camera;
-  useCamera(E); setControl('cabin_entry', 0); api.follow = E; orbit.enabled = false; cam.near = 0.01; cam.updateProjectionMatrix();
+  if (!man?.cabin_entry) return; cancelCameraMotion(); const E = man.cabin_entry.camera;
+  useCamera(E); cameraMotion = null; setControl('cabin_entry', 0); api.follow = E; orbit.enabled = false; cam.near = 0.01; cam.updateProjectionMatrix();
   api.entry = 'door'; tween('door_fr', 1, 1.2); const token = api.variant;
   setTimeout(() => { if (api.follow !== E || api.variant !== token) return; api.entry = 'path'; tween('cabin_entry', 1, 4.0);
     setTimeout(() => { if (api.follow !== E || api.variant !== token) return; api.entry = 'done'; useCamera('driver'); orbit.enabled = true; }, 4200); }, 1300);
@@ -165,17 +195,17 @@ function roofToggle(which) {
   if (which === 'shade') tween('roof_shade', (v.roof_shade ?? 0) > .5 ? 0 : 1, 2.4);
 }
 function setMode(m, moveCam = true) {
-  api.mode = m; $('m_ext').setAttribute('aria-pressed', m === 'ext'); $('m_int').setAttribute('aria-pressed', m === 'int');
+  invalidate(); api.mode = m; $('m_ext').setAttribute('aria-pressed', m === 'ext'); $('m_int').setAttribute('aria-pressed', m === 'int');
   scene.environmentIntensity = (m === 'int' ? ENV_IN : ENV_OUT) * W.envScale;
   if (moveCam) useCamera(m === 'ext' ? 'free' : 'driver');
 }
 function setNight(on) { night = !!on; $('night').setAttribute('aria-pressed', night); W.setNight(night); applyLights(blinkPhase()); setMode(api.mode, false); }
 function setEnv(e) { W.setEnv(e); document.querySelectorAll('#envseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.env === W.env)); setMode(api.mode, false); syncUrl(); }
 function zoom(f) {   // dolly toward / away from the orbit target, inside the current limits
-  if (api.follow) return; const off = cam.position.clone().sub(orbit.target);
+  if (api.follow) return; cancelCameraMotion(); const off = cam.position.clone().sub(orbit.target);
   cam.position.copy(orbit.target).add(off.setLength(THREE.MathUtils.clamp(off.length() * f, orbit.minDistance, orbit.maxDistance))); orbit.update();
 }
-function setAutoRotate(on) { orbit.autoRotate = !!on; $('autorot').setAttribute('aria-pressed', !!on); }
+function setAutoRotate(on) { cancelCameraMotion(); orbit.autoRotate = !!on; $('autorot').setAttribute('aria-pressed', !!on); }
 // "Ikut kursor" mode: click the view once → the car follows the mouse (no button held); click again → it lets go and stays put.
 // Dragging still rotates 1:1 and the mouse wheel zooms toward the cursor in every mode. Touch keeps the normal one-finger rotate.
 let hoverRot = false, hoverOn = false, hoverRef = null, downAt = null;
@@ -188,7 +218,7 @@ function hoverUI() {
 function setHoverRot(on) { hoverRot = !!on; hoverOn = false; hoverRef = null; $('hoverrot').setAttribute('aria-pressed', hoverRot); if (hoverRot) setAutoRotate(false); hoverUI(); }
 function setHoverEngaged(on) { hoverOn = !!on && hoverRot; hoverRef = null; hoverUI(); }
 function setOrbitAngles(az, pol) {
-  const off = cam.position.clone().sub(orbit.target), sph = new THREE.Spherical().setFromVector3(off);
+  cancelCameraMotion(); const off = cam.position.clone().sub(orbit.target), sph = new THREE.Spherical().setFromVector3(off);
   sph.theta = az; sph.phi = THREE.MathUtils.clamp(pol, 0.12, orbit.maxPolarAngle); off.setFromSpherical(sph); cam.position.copy(orbit.target).add(off); orbit.update();
 }
 function onHoverMove(e) {
@@ -219,24 +249,25 @@ function setupRig() {
     road: R.roadWheelDeg * Math.PI / 180, lock: R.steeringWheelDeg * Math.PI / 180, angle: 0, steer: 0 };
 }
 function poseRig() {   // angle: wheel roll (rad, + = rolling forward); steer: -1..1, + = left (same sign as the PHEV steer clip)
-  if (!rig) return;
+  if (!rig) return; invalidate();
   for (const p of rig.spin) p.o.quaternion.copy(p.q).multiply(qa.setFromAxisAngle(rig.sa, rig.angle));
   for (const p of rig.knuckle) p.o.quaternion.copy(p.q).multiply(qa.setFromAxisAngle(rig.ka, rig.steer * rig.road));
   if (rig.wheel) rig.wheel.o.quaternion.copy(rig.wheel.q).multiply(qa.setFromAxisAngle(rig.wa, rig.steer * rig.lock));
 }
 function setDrive(on) {
+  if (on && !api.ready) return; cancelCameraMotion(); invalidate();
   D.on = !!on; for (const id of ['drivebtn', 'drive2']) $(id).setAttribute('aria-pressed', D.on);
   $('drive2').textContent = D.on ? '■ Berhenti pandu' : '🚗 Mula pandu'; $('hud').hidden = !D.on; $('badge').hidden = D.on;
   if (D.on) {
     AU.init(); if (W.env === 'studio') setEnv('luar'); for (const k of OPENINGS) if ((api.values[k] ?? 0) > 0.01) tween(k, 0, 1.0);
-    D.gear = 'D'; if (api.mode === 'ext' && api.camera !== 'free') useCamera('free');
+    D.gear = 'D'; D.reverseHold = 0; if (api.mode === 'ext' && api.camera !== 'free') useCamera('free');
     toast('Pandu: W/↑ minyak · S/↓ brek (tahan = undur) · A D/← → stereng · H hon');
   } else {
-    for (const k in D.input) D.input[k] = false; D.v = D.thr = D.brk = D.steer = 0; D.gear = 'P';
+    for (const k in D.input) D.input[k] = false; D.v = D.thr = D.brk = D.steer = 0; D.gear = 'P'; D.reverseHold = 0;
     if (has('steer')) setControl('steer', 0); if (rig) { rig.steer = 0; poseRig(); } if (hasSw('brake')) setSwitch('brake', 0); if (hasSw('reverse')) setSwitch('reverse', 0);
   }
 }
-function resetYaw() { D.yaw = 0; if (root) root.rotation.y = 0; W.setYaw(0); }
+function resetYaw() { invalidate(); D.yaw = 0; if (root) root.rotation.y = 0; W.setYaw(0); }
 function toggleEngine(on = !D.engineForced) {
   AU.init(); const was = D.engine; D.engineForced = !!on; if (D.engineForced && !was) AU.crank();
   $('engbtn').setAttribute('aria-pressed', D.engineForced); $('engbtn').textContent = D.engineForced ? 'Matikan enjin petrol' : 'Hidupkan enjin petrol';
@@ -274,7 +305,7 @@ function simStep(dt) {
 // ---------- hotspots: shown only when the node AND the control/switch exist in the loaded variant
 const tag = (k) => V.tags?.[k] || '';
 const HS = () => [
-  ['ext', 'Bonet · frunk depan', 'PIVOT_HOOD', 'bonnet', () => { const open = (api.values.bonnet ?? 0) < .5; tween('bonnet', open ? 1 : 0, 1.4); if (open) setTimeout(() => useCamera('engine'), 900); }],
+  ['ext', 'Bonet · frunk depan', 'PIVOT_HOOD', 'bonnet', () => { const open = (api.values.bonnet ?? 0) < .5; tween('bonnet', open ? 1 : 0, 1.4); if (open) { const token = root; setTimeout(() => { if (api.ready && root === token) useCamera('engine'); }, 900); } }],
   ['ext', 'Pintu but elektrik', 'PIVOT_TAILGATE', 'tailgate', () => toggleOpen('tailgate')],
   ['ext', 'Port cas CCS2 (DC ' + tag('dc') + ')', 'ChargePort_Shutline_R', null, () => toast('Port cas CCS2 di sisi kanan depan · AC 11 kW / DC ' + tag('dc') + ' (penutup tidak dianimasikan)')],
   ['ext', 'Pintu pemandu', 'Handle_Front_R', 'door_fr', () => toggleOpen('door_fr')],
@@ -286,7 +317,7 @@ const HS = () => [
   ['int', 'Port USB belakang', 'REAR_USB_C', null, () => toast('Port USB-A dan USB-C untuk penumpang belakang')],
   ['int', 'Penutup kargo', 'Cover_Cassette', 'cargo_cover', () => toggleOpen('cargo_cover')],
   ['ext', 'Light bar penuh lebar', 'Badan | Full-width front light bar (Premium, illuminated)', 'sw:light_bar', () => setSwitch('light_bar', api.values.light_bar >= .5 ? 0 : 1)],
-  ['ext', 'Bonet · ruang enjin PHEV', 'Bonet', 'bonnet', () => { const open = (api.values.bonnet ?? 0) < .5; tween('bonnet', open ? 1 : 0, 1.4); if (open) setTimeout(() => useCamera('engine'), 900); }],
+  ['ext', 'Bonet · ruang enjin PHEV', 'Bonet', 'bonnet', () => { const open = (api.values.bonnet ?? 0) < .5; tween('bonnet', open ? 1 : 0, 1.4); if (open) { const token = root; setTimeout(() => { if (api.ready && root === token) useCamera('engine'); }, 900); } }],
   ['ext', has('charge_door') ? 'Pintu but berkuasa' : 'Pintu but', 'Pintu but', 'tailgate', () => toggleOpen('tailgate')],
   ['ext', 'Port cas (CCS2, DC ' + tag('dc') + ')', 'P3 | charge flap', 'charge_door', () => toggleOpen('charge_door')],
   ['ext', 'Bumbung kaca panoramik', 'PP | Panoramic roof front glass (slide / tilt)', 'roof_slide', () => roofToggle('slide')],
@@ -319,18 +350,22 @@ function buildHotspots() {
     const el = document.createElement('div'); el.className = 'hs'; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', label);
     el.innerHTML = `<span class="dot">+</span><span class="lbl"></span>`; el.querySelector('.lbl').textContent = label;
     el.onclick = fn; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } };
-    view.appendChild(el); hsEls.push({ el, o, mode, label, box: new THREE.Box3(), p: new THREE.Vector3() });
+    o.updateWorldMatrix(true, true);
+    const center = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+    const anchor = o.worldToLocal(center);
+    view.appendChild(el); hsEls.push({ el, o, mode, label, anchor, p: new THREE.Vector3(), last: '' });
   }
 }
 let showHs = true;
 function placeHotspots() {
-  const r = view.getBoundingClientRect();
   for (const h of hsEls) {
     if (!showHs || D.on || h.mode !== api.mode) { h.el.hidden = true; continue; }
-    h.box.setFromObject(h.o); h.box.getCenter(h.p);
-    const d = h.p.distanceTo(cam.position); const v = h.p.clone().project(cam);
-    const ok = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && d > 0.15;
-    h.el.hidden = !ok; if (ok) { h.el.style.left = ((v.x + 1) / 2 * r.width) + 'px'; h.el.style.top = ((1 - v.y) / 2 * r.height) + 'px'; }
+    h.o.updateWorldMatrix(true, false); h.p.copy(h.anchor).applyMatrix4(h.o.matrixWorld);
+    const d = h.p.distanceTo(cam.position), v = h.p.project(cam);
+    const ok = v.z >= -1 && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && d > 0.15;
+    if (h.el.hidden === ok) h.el.hidden = !ok;
+    if (ok) { const xy = 'translate3d(' + Math.round((v.x + 1) / 2 * viewW) + 'px,' + Math.round((1 - v.y) / 2 * viewH) + 'px,0) translate(-50%,-50%)';
+      if (xy !== h.last) { h.el.style.transform = xy; h.last = xy; } }
   }
 }
 let toastT; function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
@@ -423,12 +458,12 @@ function syncUrl() {
   history.replaceState(null, '', u);
 }
 function snapshot() {
-  frame(); renderer.domElement.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${CAT.model.id}-${V.key}-${(api.colour || '').replace(/\s/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+  frame(); renderer.domElement.toBlob(b => { if (!b) { toast('Gambar tidak dapat disimpan. Cuba lagi.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${CAT.model.id}-${V.key}-${(api.colour || '').replace(/\s/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
 }
 
 // ---------- reset
 function reset() {
-  tweens = {}; api.follow = null; api.entry = null; api.memory = 0; orbit.enabled = true;
+  tweens = {}; cameraMotion = null; api.follow = null; api.entry = null; api.memory = 0; orbit.enabled = true;
   for (const k of Object.keys(man.controls)) setControl(k, man.controls[k].default);
   for (const [k, s] of Object.entries(man.switches || {})) api.values[k] = s.default;
   if (!('screen_on' in api.values)) api.values.screen_on = 1;
@@ -441,20 +476,27 @@ function reset() {
 
 // ---------- load a variant (dispose the previous one)
 function disposeRoot() {
-  if (!root) return; scene.remove(root);
-  root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { for (const t of Object.values(m)) if (t && t.isTexture) t.dispose(); m.dispose(); } } });
-  for (const t of pageTex) t.dispose(); root = null; mixer = null;
+  if (!root) return; scene.remove(root); mixer?.stopAllAction(); mixer?.uncacheRoot(root);
+  const geometries = new Set(), materials = new Set(), textures = new Set(pageTex.filter(Boolean));
+  root.traverse(o => { if (o.isMesh) { if (o.geometry) geometries.add(o.geometry); for (const m of [].concat(o.material || [])) materials.add(m); } });
+  for (const m of materials) { for (const t of Object.values(m)) if (t?.isTexture) textures.add(t); for (const t of [m.userData.originalMap, m.userData.originalEm]) if (t?.isTexture) textures.add(t); m.dispose(); }
+  for (const g of geometries) g.dispose(); for (const t of textures) t.dispose();
+  renderer.renderLists.dispose(); root = null; mixer = null; gltf = null; rig = null; poseDirty = false;
 }
 async function loadVariant(key, opts = {}) {
   const nv = CAT.variants.find(v => v.key === key || String(v.calcIndex) === String(key)) || CAT.variants[CAT.variants.length - 1];
-  if (api.loading) return; api.loading = true; api.ready = false;
+  if (api.loading || contextLost || (api.ready && V === nv)) return;
+  if (D.on) setDrive(false); cancelCameraMotion(); api.loading = true; api.ready = false;
+  $('panel').inert = true; $('retry').hidden = true; $('loadback').hidden = true; $('progtxt').textContent = 'Menyambung…';
   const keepCam = opts.keepCam && api.camera; const prevCam = api.camera;
   $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Memuatkan ' + CAT.model.name + ' ' + (nv.label || nv.name) + '…'; $('prog').style.width = '0%';
   try {
-    const nman = await (await fetch(nv.manifest)).json();
+    const response = await fetch(nv.manifest); if (!response.ok) throw new Error('Fail konfigurasi tidak tersedia (' + response.status + ')');
+    const nman = await response.json();
     const g = await loader.loadAsync(nv.glb, e => { const p = e.total ? e.loaded / e.total : 0; $('prog').style.width = (100 * p).toFixed(0) + '%'; $('progtxt').textContent = e.total ? `${Math.round(100 * p)}% daripada ${(e.total / 1048576).toFixed(1)} MB` : `${(e.loaded / 1048576).toFixed(1)} MB`; });
+    $('loadname').textContent = 'Menyediakan model & bahan 3D…'; $('prog').style.width = '100%'; $('progtxt').textContent = 'Hampir siap';
     let ptex = [];
-    if (nman.ui_pages && nv.pagesDir) ptex = await Promise.all(nman.ui_pages.images.map(src => tl.loadAsync(nv.pagesDir + src).then(t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })));
+    if (nman.ui_pages && nv.pagesDir) ptex = await Promise.all(nman.ui_pages.images.map(src => tl.loadAsync(nv.pagesDir + src).then(t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch(() => null)));
     disposeRoot(); tweens = {}; api.values = {}; actions = {}; mats = {}; I0 = {};
     V = nv; man = nman; gltf = g;
     if (nv.yawFix) { root = new THREE.Group(); root.name = 'showroom_yaw'; g.scene.rotation.y = nv.yawFix; root.add(g.scene); } else root = g.scene;   // EV export faces +X; the showroom frame faces +Z
@@ -468,7 +510,10 @@ async function loadVariant(key, opts = {}) {
       for (const k of Object.keys(p.terms)) if (k !== 'base' && !(k in man.switches)) man.switches[k] = { default: p.defaults?.[k] ?? 0, lo: 0, hi: 1, description: 'lampu (viewer)' };
     }
     for (const name of Object.keys(man.emission.materials)) { if (!mats[name]) fail('material tiada dalam GLB: ' + name); I0[name] = mats[name] ? mats[name][0].emissiveIntensity : 1; }
-    screenMats = man.ui_pages ? (mats[man.ui_pages.material] || []) : []; for (const m of screenMats) { m.userData.slotMap = !!m.map; m.userData.slotEm = !!m.emissiveMap; }
+    lightControls = new Set(Object.values(man.emission.materials).flatMap(e => Object.keys(e.terms).flatMap(k => k.split('*'))));
+    visibilityNodes = Object.entries(man.visibility || {}).map(([node,v]) => ({ o: root.getObjectByName(S(node)), v }));
+    for (const {v} of visibilityNodes) for (const k of v.controls) lightControls.add(k);
+    screenMats = man.ui_pages ? (mats[man.ui_pages.material] || []) : []; for (const m of screenMats) { m.userData.slotMap = !!m.map; m.userData.slotEm = !!m.emissiveMap; m.userData.originalMap = m.map; m.userData.originalEm = m.emissiveMap; }
     overlays = []; if (V.screenOverlayPrefix) root.traverse(o => { if (o.name.startsWith(S(V.screenOverlayPrefix))) overlays.push(o); });
     paintMats = mats[CAT.paints.material] || []; paint0 = paintMats.map(m => m.color.clone()); if (!paintMats.length) fail('material cat tiada: ' + CAT.paints.material);
     mixer = new THREE.AnimationMixer(root);
@@ -481,12 +526,21 @@ async function loadVariant(key, opts = {}) {
     buildUI(); buildSpec(); buildHotspots(); reset(); setColour(opts.colour || api.colour || CAT.paints.default); showFinance(); setNight(night);
     if (keepCam && prevCam !== 'free' && !man.cameras.includes(prevCam)) useCamera(api.mode === 'int' ? 'driver' : 'free');
     else useCamera(keepCam ? prevCam : (opts.cam || 'free'));
-    api.ready = true; syncUrl();
-  } catch (e) { fail(e.message || e); }
-  finally { api.loading = false; $('loader').style.opacity = 0; setTimeout(() => { if (!api.loading) $('loader').hidden = true; }, 450); }
+    if (poseDirty) { mixer.update(0); poseDirty = false; }
+    // Let the progress message paint before the initial GPU shader compilation.
+    await new Promise(resolve => setTimeout(resolve, 30));
+    if (renderer.compileAsync) { let timer; try { await Promise.race([renderer.compileAsync(scene, cam), new Promise(resolve => { timer = setTimeout(resolve, 1800); })]); } catch {} finally { clearTimeout(timer); } }
+    if (contextLost) return; api.ready = true; syncUrl(); invalidate(); frame();
+  } catch (e) {
+    fail(e.message || e); $('loadname').textContent = 'Model 3D belum dapat dimuatkan'; $('progtxt').textContent = 'Semak sambungan internet dan cuba lagi.';
+    $('retry').hidden = false; $('retry').onclick = () => loadVariant(nv.key, opts); $('loadback').hidden = false;
+  } finally {
+    api.loading = false;
+    if (api.ready && !contextLost) { $('panel').inert = false; $('loader').style.opacity = 0; setTimeout(() => { if (api.ready && !api.loading && !contextLost) $('loader').hidden = true; }, 400); }
+  }
 }
 
-function frame() { if (!mixer) return 0; mixer.update(0); if (api.follow) followCam(); else orbit.update(); placeHotspots(); renderer.render(scene, cam); return renderer.info.render.triangles; }
+function frame() { if (!mixer || contextLost) return 0; if (poseDirty) { mixer.update(0); poseDirty = false; } if (lightDirty) applyLights(blinkPhase()); if (api.follow) followCam(); else if (!cameraMotion) orbit.update(0); cam.updateMatrixWorld(); placeHotspots(); renderer.render(scene, cam); return renderer.info.render.triangles; }
 
 function useModel(id) {
   const m = CATALL.models.find(x => x.id === id) || CATALL.models[0];
@@ -521,7 +575,7 @@ async function main() {
   $('zin').onclick = () => zoom(0.75); $('zout').onclick = () => zoom(1.33);
   $('autorot').onclick = () => setAutoRotate(!orbit.autoRotate); $('home').onclick = () => useCamera('free');
   $('hoverrot').onclick = () => setHoverRot(!hoverRot);
-  orbit.addEventListener('start', () => { if (orbit.autoRotate) setAutoRotate(false); hoverRef = null; });   // a touch or click takes over at once
+  orbit.addEventListener('start', () => { cancelCameraMotion(); if (orbit.autoRotate) setAutoRotate(false); hoverRef = null; });   // a touch or click takes over at once
   renderer.domElement.addEventListener('pointermove', onHoverMove);
   renderer.domElement.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   renderer.domElement.addEventListener('pointerup', e => {   // a short click (not a drag) toggles follow / let go in 🖱 mode
@@ -547,11 +601,13 @@ async function main() {
     if (e.code === 'KeyH') hornHeld.key = true;
   });
   addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) D.input[k] = false; if (e.code === 'KeyH') hornHeld.key = false; });
-  addEventListener('blur', () => { for (const k in D.input) D.input[k] = false; hornHeld.key = hornHeld.btn = false; D.rev = 0; });
+  const releaseInputs = () => { for (const k in D.input) D.input[k] = false; hornHeld.key = hornHeld.btn = false; D.rev = 0; D.reverseHold = 0; document.querySelectorAll('#hud button.on,#horn.on,#revbtn.on').forEach(el => el.classList.remove('on')); };
+  addEventListener('blur', releaseInputs);
+  document.addEventListener('visibilitychange', () => { releaseInputs(); lastFrame = 0; quality.sample(performance.now(), false); invalidate(); if (document.hidden) AU.update({ ready: false, v: 0, thr: 0, engine: false, rpm: 0, horn: false }); });
   if (Q.get('env') === 'luar') setEnv('luar');
   $('m_ext').onclick = () => setMode('ext'); $('m_int').onclick = () => setMode('int');
   $('night').onclick = () => setNight(!night);
-  $('hsbtn').onclick = e => { showHs = !showHs; e.target.setAttribute('aria-pressed', showHs); };
+  $('hsbtn').onclick = e => { showHs = !showHs; invalidate(); e.target.setAttribute('aria-pressed', showHs); };
   $('snap').onclick = snapshot;
   $('share').onclick = async () => { syncUrl(); try { await navigator.clipboard.writeText(location.href); toast('Pautan disalin'); } catch { toast(location.href); } };
   $('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : (document.documentElement.requestFullscreen?.() || fail('skrin penuh tidak disokong'));
@@ -566,20 +622,35 @@ async function main() {
     visible(name) { const o = root.getObjectByName(S(name)); return o ? o.visible : null; },
     paintHex() { return paintMats.map(m => m.color.getHexString()); },
     stats() { let tris = 0, meshes = 0; root.traverse(o => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
-      return { meshes, tris, clips: gltf.animations.length, cameras: man.cameras.length, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, calls: renderer.info.render.calls }; } });
+      return { meshes, tris, pixelRatio: quality.ratio, quality: quality.mode, renderedFrames: renderCount, clips: gltf.animations.length, cameras: man.cameras.length, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, calls: renderer.info.render.calls }; } });
   await loadVariant(qv ?? CAT.defaultVariant, { colour: Q.get('colour'), cam: Q.get('cam') || 'free' });
 }
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
+let renderCount = 0;
+const camOffset = new THREE.Vector3(), camSphere = new THREE.Spherical();
+renderer.setAnimationLoop((now) => {
+  clock.getDelta();
+  if (document.hidden || contextLost) { lastFrame = 0; return; }
+  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, .05) : 0; lastFrame = now;
+  let active = false;
   if (api.ready) {
-    const now = performance.now(); for (const [k, t] of Object.entries(tweens)) { t.t = Math.min(1, (now - t.t0) / 1000 / t.dur); const e = t.t < .5 ? 2 * t.t * t.t : 1 - Math.pow(-2 * t.t + 2, 2) / 2; setControl(k, t.from + (t.to - t.from) * e); if (t.t >= 1) delete tweens[k]; }
-    if (rolling) { setControl('wheel_roll', ((api.values.wheel_roll || 0) + dt * 0.8) % 1); if (rig) { rig.angle = (rig.angle + dt * 0.8 * 2 * Math.PI) % (2 * Math.PI); poseRig(); } }
-    if (D.on || D.engineForced || D.rpm > 1) simStep(dt);
-    const b = blinkPhase(); applyLights(b);
-    if (b !== lastBlink) { lastBlink = b; if (b && ['turn_l', 'turn_r', 'hazard'].some(k => (api.values[k] ?? 0) >= .5)) AU.tick(); }
-    placeHotspots();
+    for (const [k, t] of Object.entries(tweens)) { t.t = Math.min(1, (now - t.t0) / 1000 / t.dur); const e = t.t * t.t * (3 - 2 * t.t); setControl(k, t.from + (t.to - t.from) * e); active = true; if (t.t >= 1) delete tweens[k]; }
+    if (rolling) { active = true; setControl('wheel_roll', ((api.values.wheel_roll || 0) + dt * 0.8) % 1); if (rig) { rig.angle = (rig.angle + dt * 0.8 * 2 * Math.PI) % (2 * Math.PI); poseRig(); } }
+    if (D.on || D.engineForced || D.rpm > 1) { simStep(dt); active = active || D.on; }
+    const b = blinkPhase(), signals = ['turn_l','turn_r','hazard'].some(k => (api.values[k] ?? 0) >= .5);
+    if (b !== lastBlink) { lastBlink = b; if (signals) { applyLights(b); if (b) AU.tick(); } }
+    if (poseDirty) { mixer.update(0); poseDirty = false; } if (lightDirty) applyLights(b);
   }
   AU.update({ ready: D.on, v: D.v, thr: D.thr, engine: D.engine, rpm: D.rpm, horn: hornOn() });
-  if (api.follow) followCam(); else orbit.update(); renderer.render(scene, cam);
+  if (api.follow && root && api.ready) { followCam(); active = true; }
+  else if (cameraMotion && api.ready) {
+    const m = cameraMotion, t = Math.min(1, Math.max(0,(now - m.time)/420)), e = t*t*(3-2*t);
+    orbit.target.copy(m.target).lerp(m.dest,e);
+    camSphere.set(THREE.MathUtils.lerp(m.start.radius,m.end.radius,e),THREE.MathUtils.lerp(m.start.phi,m.end.phi,e),THREE.MathUtils.lerp(m.start.theta,m.end.theta,e));
+    cam.position.copy(orbit.target).add(camOffset.setFromSpherical(camSphere)); cam.fov = THREE.MathUtils.lerp(m.fov,m.endFov,e); cam.updateProjectionMatrix(); cam.lookAt(orbit.target);
+    active = true; if (t >= 1) cameraMotion = null;
+  } else if (api.ready) active = orbit.update(dt) || active;
+  if (api.ready && (dirty || active)) {
+    quality.sample(now, active); cam.updateMatrixWorld(); placeHotspots(); renderer.render(scene, cam); renderCount++; dirty = false;
+  } else quality.sample(now, false);
 });
-main().catch(fail);
+main().catch(e => { fail(e); $('loadname').textContent = 'Showroom 3D belum tersedia'; $('progtxt').textContent = 'Cuba muat semula halaman.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b111b">
   <title>Proton e.MAS 5 | 3D Car Studio</title>
-  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+  <script type="importmap">{"imports":{"three":"../showroom3d/vendor/three/build/three.module.js","three/addons/":"../showroom3d/vendor/three/jsm/"}}</script>
   <style>
     :root{color-scheme:dark;font-family:Montserrat,Inter,system-ui,-apple-system,sans-serif}
     *{box-sizing:border-box}body{margin:0;background:#080e17;color:#f8f9fc}
@@ -27,7 +27,7 @@
     #empty-state .car-svg{width:100px;opacity:.5}#empty-state h2{font-size:17px;max-width:340px;margin:0}#empty-state p{font-size:12px;color:#b6c5d6;line-height:1.65;max-width:365px;margin:0}
     #loading{display:none;position:absolute;top:18px;left:18px;background:#0c1320e8;padding:10px 13px;border-radius:9px;font-size:11px;font-weight:800}
     .stage-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#101b2a;color:#aabbd0;font-size:11px}
-    .stage-actions{display:flex;gap:6px}.tool{border:1px solid #394b60;color:#fff;background:#233248;border-radius:9px;padding:9px 12px;font-size:11px;font-weight:800}
+    .stage-actions{display:flex;gap:6px;flex-wrap:wrap}.tool[hidden]{display:none}.tool{border:1px solid #394b60;color:#fff;background:#233248;border-radius:9px;padding:9px 12px;font-size:11px;font-weight:800}
     .tool:disabled{opacity:.4;cursor:not-allowed}
     .editor{padding:18px}.section{padding-bottom:18px;margin-bottom:17px;border-bottom:1px solid #314054}.section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
     .section h2{font-size:13px;font-weight:900;margin:0 0 12px;letter-spacing:.02em}
@@ -89,7 +89,7 @@
           <div id="empty-state"><svg class="car-svg" viewBox="0 0 160 85" fill="none" stroke="#9db5cd" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 53h125l-11-20-20-8H45L25 39z"/><path d="M49 26 39 53m67-27 16 27"/><circle cx="41" cy="57" r="11" fill="#182a3f"/><circle cx="122" cy="57" r="11" fill="#182a3f"/></svg><h2>Model 3D belum diterbitkan</h2><p>Fail Blender perlu dieksport ke GLB terlebih dahulu. Anda boleh import GLB untuk pratonton di sini.</p></div>
           <div id="loading" role="status">Memuatkan model 3D…</div>
         </div>
-        <div class="stage-foot"><span>Luar: putar 360° · Kabin: toleh kepala dengan jari</span><div class="stage-actions"><button class="tool" id="reset-camera" type="button" disabled>↻ Reset view</button><button class="tool" id="turntable" type="button" disabled>▶ Auto rotate</button></div></div>
+        <div class="stage-foot"><span>Luar: putar 360° · Kabin: toleh kepala dengan jari</span><div class="stage-actions"><select class="tool" id="quality" aria-label="Kualiti grafik 3D"><option value="auto">Auto 3D</option><option value="smooth">Lancar</option><option value="sharp">Tajam</option></select><button class="tool" id="retry-3d" type="button" hidden>Muat semula 3D</button><button class="tool" id="reset-camera" type="button" disabled>↻ Reset view</button><button class="tool" id="turntable" type="button" disabled>▶ Auto rotate</button></div></div>
       </section>
       <aside class="card editor">
         <div class="section"><h2>01 · PILIH VARIAN</h2><div class="seg" role="group" aria-label="Varian e.MAS 5"><button id="var-prime" type="button" aria-pressed="false">PRIME EV</button><button id="var-premium" type="button" aria-pressed="true">PREMIUM EV</button></div><p class="sub" id="variant-note">Paparan mengikut fail GLB Premium yang dimasukkan. Tiada geometri varian lain yang direka secara automatik.</p></div>
@@ -131,6 +131,7 @@
     import {DRACOLoader} from "three/addons/loaders/DRACOLoader.js";
     import {createExplorer} from "./emas5-explore.js";
     import {createUnifiedBodyPaint} from "./emas5-paint.js";
+    import {createRenderQuality} from "../showroom3d/render-quality.js";
     const $=id=>document.getElementById(id);
     const colors=[
       {name:"Moonstone White",hex:"#eeeae4"},
@@ -145,29 +146,36 @@
     let variant=q.get("variant")==="prime"?"prime":"premium";
     let selectedColor=colors.find(c=>c.name.toLowerCase()===(q.get("color")||"").toLowerCase())||colors[3];
     let scene,camera,renderer,controls,root,platform,animation=0,autoRotate=false,loadToken=0,loadedSource=null,pendingSource=null;
-    let paintController=null,pickedMaterial="",stageInView=true,explorer=null;
-    function queueFrame(){if(renderer&&scene&&!animation&&!document.hidden&&stageInView)animation=requestAnimationFrame(drawFrame)}
-    function drawFrame(){animation=0;if(document.hidden||!stageInView)return;
-      const moving=explorer?.tick(performance.now())||false;
+    let paintController=null,pickedMaterial="",stageInView=true,explorer=null,quality=null,contextLost=false,lastDraw=0;
+    function queueFrame(){if(renderer&&scene&&!animation&&!document.hidden&&stageInView&&!contextLost)animation=requestAnimationFrame(drawFrame)}
+    function drawFrame(now){animation=0;if(document.hidden||!stageInView||contextLost){lastDraw=0;return;}
+      const dt=lastDraw?Math.min(.05,(now-lastDraw)/1000):0;lastDraw=now;
+      const moving=explorer?.tick(now)||false;
       const inCabin=!!explorer&&(explorer.mode!=="exterior"||explorer.transitioning);
       // OrbitControls must NEVER update the camera during first-person head-look.
       controls.autoRotate=!inCabin&&autoRotate;
-      if(!inCabin)controls.update();
+      const orbitMoved=!inCabin&&controls.update(dt);
+      const active=(!inCabin&&autoRotate)||moving||orbitMoved;
+      quality?.sample(now,active);
+      if(moving)renderer.shadowMap.needsUpdate=true;
       renderer.render(scene,camera);
-      if((autoRotate&&!inCabin)||moving)queueFrame();
+      if(active)queueFrame();
     }
     const stage=$("stage"),empty=$("empty-state"),loading=$("loading");
     function status(s,kind=""){const el=$("status");el.textContent=s;el.className=kind;}
     function showEmpty(title,subtitle){empty.hidden=false;empty.querySelector("h2").textContent=title;empty.querySelector("p").textContent=subtitle;loading.style.display="none";}
+    function disposeModel(model){
+      const geometries=new Set(),materials=new Set(),textures=new Set();
+      model?.traverse(o=>{if(o.isMesh){if(o.geometry)geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)materials.add(m)}});
+      materials.forEach(m=>{for(const t of Object.values(m))if(t?.isTexture)textures.add(t);m.dispose()});
+      geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());
+    }
     function clearModel(){
       if(explorer){explorer.destroy();explorer=null;}
       if(paintController){paintController.restore();paintController=null;}
       if(root){
         scene.remove(root);
-        const geometries=new Set(),materials=new Set();
-        root.traverse(o=>{if(o.isMesh){if(o.geometry)geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)materials.add(m)}});
-        geometries.forEach(g=>g.dispose());
-        materials.forEach(m=>m.dispose());
+        disposeModel(root);renderer.renderLists.dispose();
         root=null;
       }
       loadedSource=null;pendingSource=null;pickedMaterial="";
@@ -213,10 +221,13 @@
     function init3D(){
       if(renderer)return true;
       try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance",preserveDrawingBuffer:false});}catch(e){status("Peranti tidak menyokong WebGL: "+e.message,"error");showEmpty("WebGL tidak tersedia","Gunakan pelayar yang menyokong grafik 3D.");return false;}
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.innerWidth<780?1.1:1.4));
+      quality=createRenderQuality(renderer,stage,queueFrame);quality.resize();
+      $("quality").addEventListener("change",e=>{quality.setMode(e.target.value);queueFrame()});
+      renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();contextLost=true;showEmpty("Grafik 3D terhenti","Tekan Muat semula 3D untuk cuba lagi.");$("retry-3d").hidden=false;});
+      renderer.domElement.addEventListener("webglcontextrestored",()=>location.reload());
       renderer.outputColorSpace=THREE.SRGBColorSpace;
       renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.42;
-      renderer.shadowMap.enabled=window.innerWidth>=780;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+      renderer.shadowMap.enabled=window.innerWidth>=780;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
       scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,.03,500);
       camera.position.set(5,2.6,7);
       scene.add(new THREE.HemisphereLight(0xd9ebff,0x34455b,2.45));
@@ -226,21 +237,21 @@
       platform=new THREE.Mesh(new THREE.CircleGeometry(8,96),new THREE.MeshStandardMaterial({color:0x182637,roughness:.87,metalness:.1}));
       platform.rotation.x=-Math.PI/2;platform.receiveShadow=true;platform.visible=false;scene.add(platform);
       stage.prepend(renderer.domElement);
-      controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.enablePan=false;
-      controls.minPolarAngle=.18;controls.maxPolarAngle=Math.PI/2+.08;controls.autoRotateSpeed=.8;
+      controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.10;controls.enablePan=false;
+      controls.minPolarAngle=.18;controls.maxPolarAngle=Math.PI/2+.08;controls.autoRotateSpeed=.8;controls.zoomToCursor=true;
       let lastW=0,lastH=0;
       function resize(){
         if(!renderer)return;
         const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
-        if(w===lastW&&h===lastH)return;
+        quality.resize();if(w===lastW&&h===lastH)return;
         lastW=w;lastH=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();queueFrame();
       }
       controls.addEventListener("change",queueFrame);
       new ResizeObserver(resize).observe(stage);
-      document.addEventListener("visibilitychange",()=>{if(!document.hidden)queueFrame()});
+      document.addEventListener("visibilitychange",()=>{lastDraw=0;quality.sample(performance.now(),false);if(!document.hidden)queueFrame()});
       if("IntersectionObserver" in window){
         new IntersectionObserver(entries=>{
-          stageInView=entries[0].isIntersecting;
+          stageInView=entries[0].isIntersecting;lastDraw=0;quality.sample(performance.now(),false);
           if(stageInView)queueFrame();else if(animation){cancelAnimationFrame(animation);animation=0}
         },{threshold:.01}).observe(stage);
       }
@@ -274,14 +285,14 @@
     }
     function loadGLB(url,fromFile=false){
       if(!init3D())return;
-      const token=++loadToken;loading.textContent="Memuatkan model 3D…";loading.style.display="block";empty.hidden=true;clearModel();pendingSource=url;
-      const draco=new DRACOLoader();draco.setDecoderPath("https://www.gstatic.com/draco/v1/decoders/");
+      const token=++loadToken;$("retry-3d").hidden=true;loading.textContent="Memuatkan model 3D…";loading.style.display="block";empty.hidden=true;clearModel();pendingSource=url;
+      const draco=new DRACOLoader();draco.setDecoderPath("../showroom3d/vendor/three/jsm/libs/draco/gltf/");draco.setWorkerLimit(2);
       const loader=new GLTFLoader();loader.setDRACOLoader(draco);
       loader.load(url,g=>{
-        draco.dispose();if(token!==loadToken){if(fromFile)URL.revokeObjectURL(url);return;}
+        draco.dispose();if(token!==loadToken){disposeModel(g.scene);if(fromFile)URL.revokeObjectURL(url);return;}
         root=g.scene;loadedSource=url;pendingSource=null;scene.add(root);
         const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
-        if(bounds.isEmpty()||size.length()<.0001){clearModel();showEmpty("GLB kosong","Fail tiada geometri yang boleh dipaparkan.");status("GLB tidak mengandungi mesh yang sah.","error");return;}
+        if(bounds.isEmpty()||size.length()<.0001){if(fromFile)URL.revokeObjectURL(url);clearModel();$("retry-3d").hidden=false;showEmpty("GLB kosong","Fail tiada geometri yang boleh dipaparkan.");status("GLB tidak mengandungi mesh yang sah.","error");return;}
         const c=bounds.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);
         root.position.x-=c.x;root.position.z-=c.z;root.position.y-=bounds.min.y;
         platform.position.y=-.035;platform.scale.setScalar(Math.max(1,max/4));platform.visible=true;
@@ -293,15 +304,15 @@
           THREE,root,camera,controls,stage,requestRender:queueFrame,
           onInterior:()=>{autoRotate=false;$("turntable").textContent="▶ Auto rotate";queueFrame();}
         });
-        loading.style.display="none";queueFrame();
+        renderer.shadowMap.needsUpdate=true;loading.style.display="none";queueFrame();
         $("reset-camera").disabled=false;$("turntable").disabled=false;
         if(fromFile)URL.revokeObjectURL(url);
       },ev=>{
         if(token!==loadToken)return;
         if(ev.lengthComputable&&ev.total>0)loading.textContent="Memuatkan model 3D "+Math.round(ev.loaded/ev.total*100)+"%…";
       },e=>{
-        draco.dispose();if(token!==loadToken)return;pendingSource=null;
-        const msg=fromFile?"GLB tidak dapat dibuka. Pastikan fail glTF Binary sebenar, bukan .blend.":"Fail "+variant.toUpperCase()+" belum diterbitkan pada pelayan.";
+        draco.dispose();if(token!==loadToken){if(fromFile)URL.revokeObjectURL(url);return;}pendingSource=null;$("retry-3d").hidden=false;
+        const msg=fromFile?"GLB tidak dapat dibuka. Pastikan fail glTF Binary sebenar, bukan .blend.":"Model 3D tidak dapat dimuatkan. Semak internet dan cuba lagi.";
         showEmpty("Model 3D belum tersedia",msg);
         status(msg,fromFile?"error":"");if(fromFile)URL.revokeObjectURL(url);
       });
@@ -314,6 +325,7 @@
       if(!/\.glb$/i.test(f.name)||f.size>120*1024*1024){status("Pilih fail .glb sah dengan saiz maksimum 120 MB.","error");e.target.value="";return;}
       status("Import "+f.name+"…");loadGLB(URL.createObjectURL(f),true);e.target.value="";
     });
+    $("retry-3d").addEventListener("click",()=>{if(contextLost)location.reload();else loadGLB(modelPaths[variant]);});
     $("material-selector").addEventListener("change",()=>{});
     $("reset-camera").addEventListener("click",()=>{if(!root||!controls)return;if(explorer?.mode!=="exterior"){explorer.setView("exterior");return;}fitExteriorCamera();});
     $("turntable").addEventListener("click",()=>{autoRotate=!autoRotate;$("turntable").textContent=autoRotate?"Ⅱ Stop rotate":"▶ Auto rotate";queueFrame();});
