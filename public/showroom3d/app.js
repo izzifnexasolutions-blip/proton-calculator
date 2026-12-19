@@ -8,10 +8,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createWorld } from './world.js';
-import { createDrive, driveStep } from './drive.js';
+import { createWorld } from './world.js?v=20261219drive2';
+import { createDrive, driveStep } from './drive.js?v=20261219drive2';
 import { createAudio } from './audio.js';
 import { createRenderQuality } from './render-quality.js';
+import { createEnergy, stepEnergy, energyLimits, PROFILES, REGEN } from './drive-energy.js';
+import { ROADS, roadInfo } from './drive-road.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -36,10 +38,11 @@ const quality = createRenderQuality(renderer, view, invalidate);
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; $('panel').inert = true; $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Grafik 3D terhenti'; $('progtxt').textContent = 'Tekan muat semula untuk pulihkan paparan.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });
 renderer.domElement.addEventListener('webglcontextrestored', () => { location.reload(); });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
-view.prepend(renderer.domElement);
+renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Paparan model 3D interaktif');view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const W = createWorld(renderer, scene);   // studio / outdoor surroundings, contact shadow, lamp lights
-const D = createDrive();                  // driving simulator state
+const D = createDrive();
+let E = null, roadMode = 'city';                  // driving simulator state
 const AU = createAudio();                 // synthesised horn / motor / engine (starts on the first tap or key)
 const ENV_OUT = 0.8, ENV_IN = 0.3; let night = false;
 const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 1500);
@@ -79,7 +82,7 @@ const CAMLABEL = [[/Exterior orbit/, 'Luaran (orbit)'], [/Front three-quarter/, 
 const camLabel = (n) => (CAMLABEL.find(([re]) => re.test(n)) || [0, n.replace(/^(P|V4|E) \| (\d+\w? )?/, '')])[1];
 const camFind = (re) => man.cameras.find(n => re.test(n));
 const CAMKEY = { driver: /Driver POV|POV driver/, engine: /Engine bay|Bonnet bay|Frunk/, wheel: /Wheel/, cargo: /Cargo|Boot inspection/, screen: /Infotainment/, roof: /roof \(cabin\)/ };
-const EXTCAM = /Exterior|three-quarter|Engine|Bonnet bay|Frunk|Wheel|Cargo|Boot inspection|roof \(Exterior\)/;
+const EXTCAM = /chase|Exterior|three-quarter|Engine|Bonnet bay|Frunk|Wheel|Cargo|Boot inspection|roof \(Exterior\)/;
 const fmt = (k, v) => k === 'temp' ? v.toFixed(1) + '°' : k === 'orbit' ? Math.round(v) + '°' : k === 'fan' ? Math.round(v) : (+v).toFixed(2);
 const has = (k) => !!(man && man.controls[k]);
 const hasSw = (k) => !!(man && man.switches && k in man.switches);
@@ -148,6 +151,13 @@ function useCamera(name) {
 }
 function applyCamera(name) {
   api.follow = null;
+  if (name === 'chase') {
+    const axis=new THREE.Vector3(0,1,0), distance=cam.aspect<.85?8.5:7.2;
+    cam.position.set(0,2.8,-distance).applyAxisAngle(axis,D.yaw);
+    orbit.target.set(0,.95,1.4).applyAxisAngle(axis,D.yaw);
+    cam.fov=52;cam.near=.05;cam.updateProjectionMatrix();orbit.minDistance=2;orbit.maxDistance=22;orbit.enabled=true;orbit.update();
+    api.camera='chase';setMode('ext',false);markCams('chase');return;
+  }
   if (name === 'free') {
     const k = cam.aspect < 1.2 ? Math.min(2.4, Math.pow(1.2 / cam.aspect, 0.85)) : 1;
     orbit.enabled = true; cam.position.copy(HOME.tgt).addScaledVector(HOME.pos.clone().sub(HOME.tgt), k); orbit.target.copy(HOME.tgt); cam.fov = 35; cam.near = 0.05; cam.updateProjectionMatrix();
@@ -174,7 +184,15 @@ function applyCamera(name) {
   orbit.target.copy(p.clone().add(fwd.multiplyScalar(inside ? 0.25 : 2.5))); orbit.update(); api.camera = name;
   setMode(inside ? 'int' : 'ext', false); markCams(name);
 }
-const markCams = (name) => document.querySelectorAll('#cams button[data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === name));
+const markCams = (name) => {
+  document.querySelectorAll('#cams button[data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === name));
+  for(const b of document.querySelectorAll('#drive-cams button')) b.setAttribute('aria-pressed',b.dataset.view==='driver'?CAMKEY.driver.test(name):b.dataset.view===name);
+};
+function setDriveCamera(name){
+  if(!api.ready)return;
+  setAutoRotate(false); if (name==='driver'&&!camFind(CAMKEY.driver)){toast('Kamera pemandu tidak tersedia untuk model ini');return;}
+  D.follow=true;$('followbtn').setAttribute('aria-pressed','true');useCamera(name);
+}
 function followCam() {
   const c = root.getObjectByName(S(api.follow)); if (!c) return; const cc = c.isCamera ? c : c.children.find(x => x.isCamera) || c;
   cc.updateWorldMatrix(true, false); cc.getWorldPosition(cam.position); cc.getWorldQuaternion(cam.quaternion);
@@ -204,7 +222,7 @@ function setMode(m, moveCam = true) {
   if (moveCam) useCamera(m === 'ext' ? 'free' : 'driver');
 }
 function setNight(on) { night = !!on; $('night').setAttribute('aria-pressed', night); W.setNight(night); applyLights(blinkPhase()); setMode(api.mode, false); }
-function setEnv(e) { W.setEnv(e); document.querySelectorAll('#envseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.env === W.env)); setMode(api.mode, false); syncUrl(); }
+function setEnv(e) { if(e==='studio'&&D.on)setDrive(false); W.setEnv(e); document.querySelectorAll('#envseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.env === W.env)); setMode(api.mode, false); syncUrl(); }
 function zoom(f) {   // dolly toward / away from the orbit target, inside the current limits
   if (api.follow) return; cancelCameraMotion(); const off = cam.position.clone().sub(orbit.target);
   cam.position.copy(orbit.target).add(off.setLength(THREE.MathUtils.clamp(off.length() * f, orbit.minDistance, orbit.maxDistance))); orbit.update();
@@ -258,25 +276,82 @@ function poseRig() {   // angle: wheel roll (rad, + = rolling forward); steer: -
   for (const p of rig.knuckle) p.o.quaternion.copy(p.q).multiply(qa.setFromAxisAngle(rig.ka, rig.steer * rig.road));
   if (rig.wheel) rig.wheel.o.quaternion.copy(rig.wheel.q).multiply(qa.setFromAxisAngle(rig.wa, rig.steer * rig.lock));
 }
+const setText=(id,value)=>{const el=$(id); if(el&&el.textContent!==String(value))el.textContent=value;};
+function releaseDriveControls(){
+  for(const k in D.input)D.input[k]=false;
+  D.reverseHold=0;hornHeld.key=hornHeld.btn=false;D.rev=0;
+  document.querySelectorAll('#hud button.on,#horn.on,#revbtn.on').forEach(el=>el.classList.remove('on'));
+}
+function updateDriveHUD(){
+  if(!E)return;
+  const speed=Math.round(Math.abs(D.v)*3.6), info=roadInfo(roadMode,D.x,D.z), minutes=Math.floor(E.seconds/60),seconds=Math.floor(E.seconds%60);
+  const flow=E.battery<=.000001&&E.fuel<=.000001?'HABIS':E.flow==='HIBRID'&&E.fuel<=0?'EV':E.flow;
+  setText('spd',speed);setText('gear',D.gear);setText('src',flow);
+  setText('rpm',D.engine?Math.round(D.rpm/50)*50+' rpm':'motor elektrik');
+  setText('soc',E.soc.toFixed(1)+'%');setText('trip-km',(E.distance/1000).toFixed(2)+' km');setText('trip-time',minutes+':'+String(seconds).padStart(2,'0'));
+  setText('trip-distance-detail',(E.distance/1000).toFixed(2)+' km');setText('trip-time-detail',minutes+':'+String(seconds).padStart(2,'0'));setText('trip-soc-detail',E.soc.toFixed(1)+'%');
+  setText('power-kw',Math.abs(E.kw).toFixed(1)+' kW');setText('power-label',E.kw<0?'Dicas semula':'Kuasa bateri');
+  setText('fuel-left',E.fuel.toFixed(2)+' L');setText('trip-used',E.used.toFixed(3)+' kWh');setText('trip-regen',E.recovered.toFixed(3)+' kWh');
+  setText('trip-fuel',E.fuelUsed.toFixed(3)+' L');
+  setText('flow-battery',E.soc.toFixed(1)+'%');setText('flow-fuel',E.fuel.toFixed(2)+' L');
+  setText('flow-arrow',E.kw<-.01?'←':'→');setText('flow-wheels',flow==='REGEN'?'REGEN':flow==='READY'?'Sedia':'Pacu');
+  $('energy-flow').dataset.battery=E.kw<-.01?'regen':E.kw>.01?'draw':'idle';
+  $('energy-flow').dataset.petrol=E.fuelRate>.01?'draw':'idle';
+  setText('trip-consumption',E.distance>=100?((E.used-E.recovered)/Math.max(.001,E.distance/1000)*100).toFixed(1)+' kWh/100 km':'—');
+  setText('trip-capacity',E.nominal.toFixed(2).replace(/0$/,'').replace(/\.$/,'')+' kWh nominal');
+  setText('drive-note',!info.onRoad?'KELUAR JALAN · KUASA DIKURANGKAN':E.notice||'SIMULASI · '+ROADS[roadMode].name.toUpperCase());
+  $('soc-fill').style.width=E.soc+'%';$('soc-fill').style.background=E.soc<=15?'#ef6455':'#70ebaa';
+  $('drive-flow').dataset.flow=flow;$('speed-limit').hidden=!info.displayLimit;setText('speed-limit',info.displayLimit);
+  $('speed-limit').classList.toggle('over',speed>info.displayLimit&&info.displayLimit>0);
+}
+function resetTrip(){
+  if(!V||!CAT)return;
+  releaseDriveControls();D.v=D.thr=D.brk=D.steer=0;D.x=D.odo=0;D.z=roadMode==='city'?14:0;
+  D.gear=D.on?'D':'P';D.engine=false;D.engineForced=false;D.rpm=0;D.offRoad=false;
+  if(has('steer'))setControl('steer',0);
+  if(rig){rig.steer=0;rig.angle=0;poseRig();}
+  if(hasSw('brake'))setSwitch('brake',0);if(hasSw('reverse'))setSwitch('reverse',0);
+  $('engbtn').setAttribute('aria-pressed','false');setText('engbtn','Hidupkan enjin petrol');
+  E=createEnergy(V.key,CAT.model.powertrain,+$('start-soc').value,+$('start-fuel').value);
+  $('fuel-settings').hidden=!E.phev;$('fuel-live').hidden=!E.phev;$('fuel-metrics').hidden=!E.phev;$('power-quick').hidden=!E.phev;$('flow-petrol').hidden=!E.phev;
+  D.speedLimit=ROADS[roadMode].limit;W.resetRoad();W.setRoadPosition(D.x,D.z);resetYaw();
+  if(D.on){W.setRoad(roadMode);W.setRoadPosition(D.x,D.z);if(api.mode==='int')setDriveCamera('driver');else setDriveCamera('chase');}
+  updateDriveHUD();invalidate();
+}
+function setRoad(kind){
+  if(!ROADS[kind])return;roadMode=kind;$('road-mode').value=kind;$('road-quick').value=kind;
+  if(V){resetTrip();if(W.env==='luar'){W.setRoad(kind);W.setRoadPosition(D.x,D.z);}}
+}
+function setProfile(profile){
+  if(!PROFILES[profile])return;D.profile=profile;$('drive-profile').value=profile;$('profile-quick').value=profile;
+}
+function setRegen(level){
+  if(!REGEN[level])return;D.regen=level;$('regen-level').value=level;$('regen-quick').value=level;
+}
 function setDrive(on) {
   if (on && !api.ready) return; cancelCameraMotion(); invalidate();
   D.on = !!on; for (const id of ['drivebtn', 'drive2']) $(id).setAttribute('aria-pressed', D.on);
-  $('drive2').textContent = D.on ? '■ Berhenti pandu' : '🚗 Mula pandu'; $('hud').hidden = !D.on; $('badge').hidden = D.on;
+  $('drive2').textContent = D.on ? '■ Berhenti pandu' : '🚗 Mula pandu'; $('hud').hidden = $('drivebar').hidden = !D.on; $('badge').hidden = D.on;
+  $('view').classList.toggle('driving',D.on);
   if (D.on) {
-    AU.init(); if (W.env === 'studio') setEnv('luar'); for (const k of OPENINGS) if ((api.values[k] ?? 0) > 0.01) tween(k, 0, 1.0);
-    D.gear = 'D'; D.reverseHold = 0; if (api.mode === 'ext' && api.camera !== 'free') useCamera('free');
-    toast('Pandu: W/↑ minyak · S/↓ brek (tahan = undur) · A D/← → stereng · H hon');
+    AU.init(); if(!E)resetTrip(); if (W.env === 'studio') setEnv('luar'); W.setRoad(roadMode);W.setRoadPosition(D.x,D.z); for (const k of OPENINGS) if ((api.values[k] ?? 0) > 0.01) tween(k, 0, 1.0);
+    D.gear = 'D'; D.reverseHold = 0; setDriveCamera(api.mode==='int'?'driver':'chase'); updateDriveHUD();
+    if(innerWidth<=820&&$('panel').classList.contains('open'))$('drawer').click();
+    renderer.domElement.focus({preventScroll:true});toast('Pandu: W/↑ minyak · S/↓ brek (tahan = undur) · A D/← → stereng · H hon');
   } else {
-    for (const k in D.input) D.input[k] = false; D.v = D.thr = D.brk = D.steer = 0; D.gear = 'P'; D.reverseHold = 0;
+    releaseDriveControls(); D.v = D.thr = D.brk = D.steer = 0; D.gear = 'P'; D.reverseHold = 0;
     if (has('steer')) setControl('steer', 0); if (rig) { rig.steer = 0; poseRig(); } if (hasSw('brake')) setSwitch('brake', 0); if (hasSw('reverse')) setSwitch('reverse', 0);
+    if(E){E.kw=E.regenKw=E.fuelRate=0;E.flow='READY';updateDriveHUD();}
   }
 }
 function resetYaw() { invalidate(); D.yaw = 0; if (root) root.rotation.y = 0; W.setYaw(0); }
 function toggleEngine(on = !D.engineForced) {
+  if(on&&E&&(!E.phev||E.fuel<=0)){toast('Enjin petrol tidak tersedia');return;}
+  if(on&&D.mode==='ev')setPower('hibrid');
   AU.init(); const was = D.engine; D.engineForced = !!on; if (D.engineForced && !was) AU.crank();
   $('engbtn').setAttribute('aria-pressed', D.engineForced); $('engbtn').textContent = D.engineForced ? 'Matikan enjin petrol' : 'Hidupkan enjin petrol';
 }
-function setPower(mode) { D.mode = mode === 'ev' ? 'ev' : 'hibrid'; document.querySelectorAll('#pwrseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === D.mode)); }
+function setPower(mode) { if(mode==='ev'&&D.engineForced)toggleEngine(false); D.mode = mode === 'ev' ? 'ev' : 'hibrid'; $('power-quick').value=D.mode; document.querySelectorAll('#pwrseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === D.mode)); }
 function holdBtn(el, on, off) {
   const down = (e) => { e.preventDefault(); AU.init(); try { el.setPointerCapture(e.pointerId); } catch {} el.classList.add('on'); on(); };
   const up = () => { if (!el.classList.contains('on')) return; el.classList.remove('on'); off(); };
@@ -286,9 +361,13 @@ function holdBtn(el, on, off) {
 const tyreCirc = () => 2 * Math.PI * (V?.tyreRadius || 0.355);
 let lastBlink = false, lastHud = 0;
 function simStep(dt) {
+  const oldV=D.v;
+  if(E){const limits=energyLimits(E,D.mode);D.powerAvailable=limits.available;D.engineAllowed=limits.engineAllowed;D.forceHybrid=limits.forceHybrid;D.hasFuel=limits.hasFuel;}
+  D.offRoad=D.on&&!roadInfo(roadMode,D.x,D.z).onRoad;
   const r = driveStep(D, dt);
+  if(D.on&&E)stepEnergy(E,{dt,oldV,v:D.v,distance:r.distance,engine:D.engine,throttle:D.thr,regen:D.regen,ac:$('drive-ac').checked,regenerating:!D.input.up||D.input.down});
   if (r.dist || r.dyaw) {
-    root.rotation.y = D.yaw; W.setYaw(D.yaw); W.scroll(-r.dx, -r.dz);
+    root.rotation.y = D.yaw; W.setYaw(D.yaw); W.scroll(-r.dx, -r.dz); W.setRoadPosition(D.x,D.z);
     if (r.dyaw && !api.follow && (D.follow || api.mode === 'int')) {   // keep the view locked to the car while it turns
       const c = Math.cos(r.dyaw), s = Math.sin(r.dyaw);
       for (const p of [cam.position, orbit.target]) { const x = p.x, z = p.z; p.x = x * c + z * s; p.z = -x * s + z * c; }
@@ -303,9 +382,7 @@ function simStep(dt) {
     const now = performance.now();
     if (now - lastHud >= 50) {
       lastHud = now;
-      for (const [id, value] of Object.entries({spd: Math.round(Math.abs(D.v) * 3.6), gear: D.gear, src: D.engine ? (Math.abs(D.v) > .3 ? 'HIBRID' : 'ENJIN') : 'EV', rpm: D.engine ? Math.round(D.rpm / 50) * 50 + ' rpm' : 'motor elektrik'})) {
-        const el = $(id); if (el.textContent !== String(value)) el.textContent = value;
-      }
+      updateDriveHUD();
     }
   }
 }
@@ -496,7 +573,7 @@ async function loadVariant(key, opts = {}) {
   if (api.loading || contextLost || (api.ready && V === nv)) return;
   // Both EV variants share the same GLB and manifest; reuse the loaded GPU resources.
   if (api.ready && root && V?.glb === nv.glb && V?.manifest === nv.manifest && V?.pagesDir === nv.pagesDir && V?.yawFix === nv.yawFix) {
-    V = nv; api.variant = nv.key; buildSpec(); buildHotspots(); showFinance(); syncUrl(); invalidate(); return;
+    if(D.on)setDrive(false);V = nv; api.variant = nv.key; buildSpec(); buildHotspots(); showFinance();resetTrip();syncUrl(); invalidate(); return;
   }
   if (D.on) setDrive(false); cancelCameraMotion(); api.loading = true; api.ready = false;
   $('panel').inert = true; $('retry').hidden = true; $('loadback').hidden = true; $('progtxt').textContent = 'Menyambung…';
@@ -535,8 +612,8 @@ async function loadVariant(key, opts = {}) {
     }
     setupRig();
     if (F.calc && F.calc.v === null) F.calc.v = V.key;
-    buildUI(); buildSpec(); buildHotspots(); reset(); setColour(opts.colour || api.colour || CAT.paints.default); showFinance(); setNight(night);
-    if (keepCam && prevCam !== 'free' && !man.cameras.includes(prevCam)) useCamera(api.mode === 'int' ? 'driver' : 'free');
+    buildUI(); buildSpec(); buildHotspots(); reset(); resetTrip(); setColour(opts.colour || api.colour || CAT.paints.default); showFinance(); setNight(night);
+    if (keepCam && prevCam !== 'free' && prevCam !== 'chase' && !man.cameras.includes(prevCam)) useCamera(api.mode === 'int' ? 'driver' : 'free');
     else useCamera(keepCam ? prevCam : (opts.cam || 'free'));
     if (poseDirty) { mixer.update(0); poseDirty = false; }
     // Let the progress message paint before the initial GPU shader compilation.
@@ -581,7 +658,7 @@ async function main() {
   const back = Q.get('back'); if (back && /^(\/(?![\/\\])|https:\/\/(www\.)?farisprotonapp\.com\/|\.\.?\/)/.test(back)) $('back').href = back;
   $('hue').addEventListener('input', e => setSwitch('ambient_hue', +e.target.value));
   $('roll').onclick = e => { rolling = !rolling; e.target.setAttribute('aria-pressed', rolling); };
-  $('reset').onclick = $('reset2').onclick = () => { setDrive(false); resetYaw(); toggleEngine(false); setAutoRotate(false); reset(); setNight(false); useCamera('free'); };
+  $('reset').onclick = $('reset2').onclick = () => { setDrive(false); resetTrip(); W.setRoad('pad'); resetYaw(); toggleEngine(false); setAutoRotate(false); reset(); setNight(false); useCamera('free'); };
   document.querySelectorAll('#envseg button').forEach(b => b.onclick = () => setEnv(b.dataset.env));
   document.querySelectorAll('#pwrseg button').forEach(b => b.onclick = () => setPower(b.dataset.mode));
   $('zin').onclick = () => zoom(0.75); $('zout').onclick = () => zoom(1.33);
@@ -599,6 +676,13 @@ async function main() {
   addEventListener('keydown', e => { if (e.code === 'Escape' && hoverOn) setHoverEngaged(false); });
   $('alllights').onclick = () => allLights();
   $('drivebtn').onclick = $('drive2').onclick = () => setDrive(!D.on);
+  $('power-quick').addEventListener('change',e=>setPower(e.target.value));
+  for(const id of ['road-mode','road-quick'])$(id).addEventListener('change',e=>setRoad(e.target.value));
+  for(const id of ['drive-profile','profile-quick'])$(id).addEventListener('change',e=>setProfile(e.target.value));
+  for(const id of ['regen-level','regen-quick'])$(id).addEventListener('change',e=>setRegen(e.target.value));
+  for(const id of ['start-soc','start-fuel'])$(id).addEventListener('change',()=>resetTrip());
+  for(const b of document.querySelectorAll('#drive-cams button'))b.onclick=()=>setDriveCamera(b.dataset.view);
+  $('trip-reset').onclick=$('trip-reset-quick').onclick=()=>{resetTrip();toast('Trip simulasi ditetapkan semula');};
   $('followbtn').onclick = e => { D.follow = !D.follow; e.currentTarget.setAttribute('aria-pressed', D.follow); };
   $('engbtn').onclick = () => toggleEngine();
   $('soundbtn').onclick = e => { AU.init(); AU.setOn(!AU.on); e.currentTarget.setAttribute('aria-pressed', AU.on); e.currentTarget.textContent = AU.on ? '🔊' : '🔇'; };
@@ -613,7 +697,7 @@ async function main() {
     if (e.code === 'KeyH') hornHeld.key = true;
   });
   addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) D.input[k] = false; if (e.code === 'KeyH') hornHeld.key = false; });
-  const releaseInputs = () => { for (const k in D.input) D.input[k] = false; hornHeld.key = hornHeld.btn = false; D.rev = 0; D.reverseHold = 0; document.querySelectorAll('#hud button.on,#horn.on,#revbtn.on').forEach(el => el.classList.remove('on')); };
+  const releaseInputs = releaseDriveControls;
   addEventListener('blur', releaseInputs);
   document.addEventListener('visibilitychange', () => { releaseInputs(); lastFrame = 0; quality.sample(performance.now(), false); invalidate(); if (document.hidden) AU.update({ ready: false, v: 0, thr: 0, engine: false, rpm: 0, horn: false }); });
   if (Q.get('env') === 'luar') setEnv('luar');
@@ -626,7 +710,7 @@ async function main() {
   $('drawer').onclick = () => { const p = $('panel'); p.classList.toggle('open'); $('drawer').setAttribute('aria-expanded', p.classList.contains('open')); $('drawer').textContent = p.classList.contains('open') ? '▼ Kawalan' : '▲ Kawalan & harga'; };
   for (const [k, f] of Object.entries({ man: () => man, root: () => root, mats: () => mats, actions: () => actions, V: () => V, hotspots: () => hsEls, pages: () => pageTex.length, hoverRot: () => hoverRot, hoverOn: () => hoverOn, autoRotate: () => orbit.autoRotate, rig: () => rig, model: () => CAT.model.id, CAT: () => CAT, gltf: () => gltf }))
     Object.defineProperty(api, k, { get: f, enumerable: true });
-  Object.assign(api, { set: setControl, setSwitch, setPage, tween, reset, useCamera, setMode, setNight, enterCabin, recallMemory, roofToggle, setColour, loadVariant, switchModel, frame, THREE, cam, S,
+  Object.assign(api, { energy:()=>E?{...E}:null, setRoad, setProfile, setRegen, resetTrip, setDriveCamera, set: setControl, setSwitch, setPage, tween, reset, useCamera, setMode, setNight, enterCabin, recallMemory, roofToggle, setColour, loadVariant, switchModel, frame, THREE, cam, S,
     zoom, setAutoRotate, setHoverRot, setHoverEngaged, setEnv, allLights, setDrive, resetYaw, toggleEngine, setPower, orbit, scene, D, W, AU, horn: (on) => { AU.init(); hornHeld.btn = !!on; },
     busy() { return Object.keys(tweens).length > 0 || api.loading; },
     world(name) { const o = root.getObjectByName(S(name)); o.updateWorldMatrix(true, false); return o.matrixWorld.toArray(); },
@@ -642,7 +726,7 @@ const camOffset = new THREE.Vector3(), camSphere = new THREE.Spherical();
 renderer.setAnimationLoop((now) => {
   clock.getDelta();
   if (document.hidden || contextLost) { lastFrame = 0; return; }
-  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, .05) : 0; lastFrame = now;
+  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, .1) : 0; lastFrame = now;
   let active = false;
   if (api.ready) {
     for (const [k, t] of Object.entries(tweens)) { t.t = Math.min(1, (now - t.t0) / 1000 / t.dur); const e = t.t * t.t * (3 - 2 * t.t); setControl(k, t.from + (t.to - t.from) * e); active = true; if (t.t >= 1) delete tweens[k]; }

@@ -5,6 +5,7 @@
 // and scroll(): the ground texture moves under the car while driving (the car stays at the origin).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createRoadScenes } from './drive-road.js';
 
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -66,6 +67,11 @@ export function createWorld(renderer, scene) {
   const groundMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, metalness: 0 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), groundMat); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.003; outdoor.add(ground);
   W.scrollTex.push({ tex: asphalt, perM: 50 / 1000 });
+  const roads=createRoadScenes(outdoor);
+  W.setRoad=(kind)=>{W.road=roads.set(kind);ground.visible=W.road==='pad';roads.setNight(W.night);};
+  W.setRoadPosition=(x,z)=>roads.position(x,z);
+  W.resetRoad=()=>{for(const {tex} of W.scrollTex)tex.offset.set(0,0);roads.position(0,0);};
+  W.road='pad';
   const skyDay = canvasTex(16, 512, (g, w, h) => grad(g, h, [[0, '#2a64a8'], [0.3, '#5d97cf'], [0.47, '#b9d4ea'], [0.5, '#e3ebf1'], [0.52, '#b7bcbf'], [1, '#7c8186']], w));
   const skyNight = canvasTex(1024, 512, (g, w, h) => {
     grad(g, h, [[0, '#03050b'], [0.4, '#0b1426'], [0.5, '#1c2638'], [0.52, '#121519'], [1, '#08090b']], w); const r = rnd(3);
@@ -107,7 +113,7 @@ export function createWorld(renderer, scene) {
   W.tail = rearSpot(0xff1622, 0.9, 6, 0.95); W.rev = rearSpot(0xf4f7ff, 0.55, 8, 0.8);
 
   function apply() {
-    const n = W.night, st = W.env === 'studio';
+    const n = W.night, st = W.env === 'studio'; roads.setNight(n);
     studio.visible = st; outdoor.visible = !st;
     scene.environment = st ? envStudio : envOut;
     scene.fog = st ? null : (n ? fogNight : fogDay);
@@ -136,3 +142,4 @@ export function createWorld(renderer, scene) {
   apply();
   return W;
 }
+
