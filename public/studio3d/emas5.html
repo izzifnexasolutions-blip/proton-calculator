@@ -131,9 +131,9 @@
     import {OrbitControls} from "three/addons/controls/OrbitControls.js";
     import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
     import {DRACOLoader} from "three/addons/loaders/DRACOLoader.js";
-    import {createExplorer} from "./emas5-explore.js";
+    import {createExplorer} from "./emas5-explore.js?v=20261219orbit4";
     import {createUnifiedBodyPaint} from "./emas5-paint.js";
-    import {createRenderQuality} from "../showroom3d/render-quality.js?v=20261219speed3";
+    import {createRenderQuality} from "../showroom3d/render-quality.js?v=20261219orbit4";
     const $=id=>document.getElementById(id);
     const colors=[
       {name:"Moonstone White",hex:"#eeeae4"},
@@ -148,7 +148,9 @@
     let variant=q.get("variant")==="prime"?"prime":"premium";
     let selectedColor=colors.find(c=>c.name.toLowerCase()===(q.get("color")||"").toLowerCase())||colors[3];
     let scene,camera,renderer,controls,root,platform,animation=0,autoRotate=false,loadToken=0,loadedSource=null,pendingSource=null;
-    let paintController=null,pickedMaterial="",stageInView=true,explorer=null,quality=null,contextLost=false,lastDraw=0;
+    let paintController=null,pickedMaterial="",stageInView=true,explorer=null,quality=null,contextLost=false,lastDraw=0,orbitStamp=-Infinity,worldDirty=true;
+    function queueWorld(){worldDirty=true;queueFrame()}
+    function queueCamera(){orbitStamp=performance.now();queueFrame()}
     function queueFrame(){if(renderer&&scene&&!animation&&!document.hidden&&stageInView&&!contextLost)animation=requestAnimationFrame(drawFrame)}
     function drawFrame(now){animation=0;if(document.hidden||!stageInView||contextLost){lastDraw=0;return;}
       const dt=lastDraw?Math.min(.05,(now-lastDraw)/1000):0;lastDraw=now;
@@ -158,8 +160,10 @@
       controls.autoRotate=!inCabin&&autoRotate;
       const orbitMoved=!inCabin&&controls.update(dt);
       const active=(!inCabin&&autoRotate)||moving||orbitMoved;
-      quality?.sample(now,active);
-      if(moving)renderer.shadowMap.needsUpdate=true;
+      quality?.sample(now,active||now-orbitStamp<85);
+      // Shadow maps only depend on car/panel transforms, never on the camera angle.
+      if(explorer?.panelsMoved){worldDirty=true;renderer.shadowMap.needsUpdate=true;}
+      if(worldDirty){scene.updateMatrixWorld(true);worldDirty=false;}
       renderer.render(scene,camera);
       if(active)queueFrame();
     }
@@ -173,6 +177,7 @@
       geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());
     }
     function clearModel(){
+      worldDirty=true;
       if(explorer){explorer.destroy();explorer=null;}
       if(paintController){paintController.restore();paintController=null;}
       if(root){
@@ -230,7 +235,7 @@
       renderer.outputColorSpace=THREE.SRGBColorSpace;
       renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.42;
       renderer.shadowMap.enabled=window.innerWidth>=780;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-      scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,.03,500);
+      scene=new THREE.Scene();scene.matrixWorldAutoUpdate=false;camera=new THREE.PerspectiveCamera(38,1,.03,500);
       camera.position.set(5,2.6,7);
       scene.add(new THREE.HemisphereLight(0xd9ebff,0x34455b,2.45));
       const key=new THREE.DirectionalLight(0xffffff,3.5);key.position.set(-5,11,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
@@ -239,7 +244,7 @@
       platform=new THREE.Mesh(new THREE.CircleGeometry(8,96),new THREE.MeshStandardMaterial({color:0x182637,roughness:.87,metalness:.1}));
       platform.rotation.x=-Math.PI/2;platform.receiveShadow=true;platform.visible=false;scene.add(platform);
       stage.prepend(renderer.domElement);
-      controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.10;controls.enablePan=false;
+      controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.23;controls.rotateSpeed=matchMedia('(pointer: coarse)').matches?1.18:1.12;controls.enablePan=false;
       controls.minPolarAngle=.18;controls.maxPolarAngle=Math.PI/2+.08;controls.autoRotateSpeed=.8;controls.zoomToCursor=true;
       let lastW=0,lastH=0;
       function resize(){
@@ -248,7 +253,11 @@
         quality.resize();if(w===lastW&&h===lastH)return;
         lastW=w;lastH=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();queueFrame();
       }
-      controls.addEventListener("change",queueFrame);
+      controls.addEventListener("change",queueCamera);
+      controls.addEventListener("start",()=>{controls.dampingFactor=.34;queueCamera()});
+      controls.addEventListener("end",()=>{controls.dampingFactor=.23;queueCamera()});
+      renderer.domElement.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")queueCamera()},{passive:true});
+      renderer.domElement.addEventListener("wheel",queueCamera,{passive:true});
       new ResizeObserver(resize).observe(stage);
       document.addEventListener("visibilitychange",()=>{lastDraw=0;quality.sample(performance.now(),false);if(!document.hidden)queueFrame()});
       if("IntersectionObserver" in window){
@@ -303,10 +312,10 @@
         controls.minDistance=Math.max(.8,max*.55);controls.maxDistance=Math.max(12,max*6);
         fitExteriorCamera();configurePaint();
         explorer=createExplorer({
-          THREE,root,camera,controls,stage,requestRender:queueFrame,
+          THREE,root,camera,controls,stage,requestRender:queueCamera,
           onInterior:()=>{autoRotate=false;$("turntable").textContent="▶ Auto rotate";queueFrame();}
         });
-        renderer.shadowMap.needsUpdate=true;loading.style.display="none";queueFrame();
+        renderer.shadowMap.needsUpdate=true;worldDirty=true;loading.style.display="none";queueFrame();
         $("reset-camera").disabled=false;$("turntable").disabled=false;
         if(fromFile)URL.revokeObjectURL(url);
       },ev=>{

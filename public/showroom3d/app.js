@@ -11,7 +11,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createWorld } from './world.js?v=20261219speed3';
 import { createDrive, driveStep } from './drive.js?v=20261219drive2';
 import { createAudio } from './audio.js?v=20261219speed3';
-import { createRenderQuality } from './render-quality.js?v=20261219speed3';
+import { createRenderQuality } from './render-quality.js?v=20261219orbit4';
 import { createEnergy, stepEnergy, energyLimits, PROFILES, REGEN } from './drive-energy.js';
 import { ROADS, roadInfo } from './drive-road.js';
 
@@ -25,12 +25,13 @@ addEventListener('error', e => fail(e.message)); addEventListener('unhandledreje
 const rm = (n) => Math.round(n).toLocaleString('en-MY');
 
 // ---------- renderer & scene
-let dirty = true, poseDirty = false, lightDirty = false, contextLost = false, cameraMotion = null, lastFrame = 0;
+let dirty = true, worldDirty = true, poseDirty = false, lightDirty = false, contextLost = false, cameraMotion = null, lastFrame = 0;
 let frameRequest=0,wakeTimer=0,inFrame=false,loopStarted=false,idleAudioTimer=0;
 function stopFrames(){if(frameRequest)cancelAnimationFrame(frameRequest);clearTimeout(wakeTimer);frameRequest=wakeTimer=0;lastFrame=0;}
 function requestFrame(){if(!loopStarted||!api.ready||contextLost||document.hidden||inFrame||frameRequest)return;clearTimeout(wakeTimer);wakeTimer=0;frameRequest=requestAnimationFrame(loop);}
 function wakeLater(ms){if(!wakeTimer&&!frameRequest&&!document.hidden&&api.ready)wakeTimer=setTimeout(()=>{wakeTimer=0;requestFrame();},ms);}
-const invalidate = () => { dirty = true; requestFrame(); };
+const invalidateView = () => { dirty=true;requestFrame(); };
+const invalidate = () => { worldDirty=true;invalidateView(); };
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: !(matchMedia('(pointer: coarse)').matches && ((navigator.deviceMemory||8)<=4 || (navigator.hardwareConcurrency||8)<=4)), powerPreference: 'high-performance', preserveDrawingBuffer: false }); }
 catch (e) {
@@ -38,27 +39,32 @@ catch (e) {
   try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'default', preserveDrawingBuffer: false }); }
   catch { $('loadname').textContent = 'Grafik 3D tidak tersedia'; $('progtxt').textContent = 'Cuba pelayar atau peranti yang menyokong WebGL 2.'; $('loadback').hidden = false; throw e; }
 }
-const quality = createRenderQuality(renderer, view, invalidate);
+const quality = createRenderQuality(renderer, view, invalidateView);
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; stopFrames(); AU.suspend(); $('panel').inert = true; $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Grafik 3D terhenti'; $('progtxt').textContent = 'Tekan muat semula untuk pulihkan paparan.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });
 renderer.domElement.addEventListener('webglcontextrestored', () => { location.reload(); });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Paparan model 3D interaktif');view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
+// World matrices are cached while only the camera moves. Actual vehicle/road changes mark them dirty.
+scene.matrixWorldAutoUpdate=false;
+function updateWorld(force=false){if(force||worldDirty){scene.updateMatrixWorld(true);worldDirty=false;}}
 const W = createWorld(renderer, scene);   // studio / outdoor surroundings, contact shadow, lamp lights
 const D = createDrive();
 let E = null, roadMode = 'city';                  // driving simulator state
 const AU = createAudio();                 // synthesised horn / motor / engine (starts on the first tap or key)
 const ENV_OUT = 0.8, ENV_IN = 0.3; let night = false;
 const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 1500);
-const orbit = new OrbitControls(cam, renderer.domElement); orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.maxPolarAngle = Math.PI * 0.495;
-orbit.rotateSpeed = 1.0; orbit.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+const orbit = new OrbitControls(cam, renderer.domElement); orbit.enableDamping = true; orbit.dampingFactor = 0.23; orbit.maxPolarAngle = Math.PI * 0.495;
+orbit.rotateSpeed = matchMedia('(pointer: coarse)').matches ? 1.18 : 1.12; orbit.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 orbit.zoomToCursor = true; orbit.screenSpacePanning = true; orbit.autoRotateSpeed = 1.2;   // free orbit: drag = rotate, wheel/pinch = zoom toward the pointer, right-drag/two fingers = pan
-let viewW = 0, viewH = 0;
+let viewW = 0, viewH = 0, orbitStamp=-Infinity, draggingOrbit=false, pendingHover=null;
 function resize() { const w = Math.max(1, view.clientWidth), h = Math.max(1, view.clientHeight);
   quality.resize(); if (w === viewW && h === viewH) return;
-  viewW = w; viewH = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); invalidate();
+  viewW = w; viewH = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); invalidateView();
 }
-orbit.addEventListener('change', invalidate);
+orbit.addEventListener('change',()=>{orbitStamp=performance.now();invalidateView();});
+orbit.addEventListener('start',()=>{draggingOrbit=true;orbit.dampingFactor=.34;orbitStamp=performance.now();invalidateView();});
+orbit.addEventListener('end',()=>{draggingOrbit=false;orbit.dampingFactor=.23;orbitStamp=performance.now();invalidateView();});
 $('quality').addEventListener('change', e => { quality.setMode(e.target.value); invalidate(); });
 addEventListener('resize', resize); new ResizeObserver(resize).observe(view);
 const draco = new DRACOLoader().setDecoderPath('./vendor/three/jsm/libs/draco/gltf/').setWorkerLimit(2);
@@ -139,7 +145,7 @@ function setColour(name) {
 }
 
 // ---------- cameras & modes
-function cancelCameraMotion() { cameraMotion = null; orbit.enabled = !api.follow; invalidate(); }
+function cancelCameraMotion() { cameraMotion = null; orbit.enabled = !api.follow; invalidateView(); }
 function useCamera(name) {
   if (!root || !man) return;
   cancelCameraMotion(); const fromMode = api.camera ? (api.camera === 'free' || EXTCAM.test(api.camera) ? 'ext' : 'int') : api.mode, from = cam.position.clone(), target = orbit.target.clone(), fov = cam.fov;
@@ -241,8 +247,8 @@ function hoverUI() {
   el.textContent = hoverOn ? '🖱 Kereta ikut kursor · klik untuk lepas' : '🖱 Klik pada paparan untuk kereta ikut kursor · roda = zoom';
   el.classList.toggle('on', hoverOn);
 }
-function setHoverRot(on) { hoverRot = !!on; hoverOn = false; hoverRef = null; $('hoverrot').setAttribute('aria-pressed', hoverRot); if (hoverRot) setAutoRotate(false); hoverUI(); }
-function setHoverEngaged(on) { hoverOn = !!on && hoverRot; hoverRef = null; hoverUI(); }
+function setHoverRot(on) { hoverRot = !!on; hoverOn = false; hoverRef = null; pendingHover=null; $('hoverrot').setAttribute('aria-pressed', hoverRot); if (hoverRot) setAutoRotate(false); hoverUI(); }
+function setHoverEngaged(on) { hoverOn = !!on && hoverRot; hoverRef = null; pendingHover=null; hoverUI(); }
 function setOrbitAngles(az, pol) {
   cancelCameraMotion(); const off = cam.position.clone().sub(orbit.target), sph = new THREE.Spherical().setFromVector3(off);
   sph.theta = az; sph.phi = THREE.MathUtils.clamp(pol, 0.12, orbit.maxPolarAngle); off.setFromSpherical(sph); cam.position.copy(orbit.target).add(off); orbit.update();
@@ -251,7 +257,7 @@ function onHoverMove(e) {
   if (!hoverRot || !hoverOn || e.buttons || api.follow || e.pointerType === 'touch') return;
   const r = renderer.domElement.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   if (!hoverRef) { hoverRef = { x, y, az: orbit.getAzimuthalAngle(), pol: orbit.getPolarAngle() }; return; }
-  setOrbitAngles(hoverRef.az - (x - hoverRef.x) * Math.PI * 1.6, hoverRef.pol + (y - hoverRef.y) * Math.PI * 0.5);
+  pendingHover={az:hoverRef.az-(x-hoverRef.x)*Math.PI*1.6,pol:hoverRef.pol+(y-hoverRef.y)*Math.PI*.5};orbitStamp=performance.now();invalidateView();
 }
 
 // ---------- all lights
@@ -450,7 +456,7 @@ let showHs = true;
 function placeHotspots() {
   for (const h of hsEls) {
     if (!showHs || D.on || h.mode !== api.mode) { h.el.hidden = true; continue; }
-    h.o.updateWorldMatrix(true, false); h.p.copy(h.anchor).applyMatrix4(h.o.matrixWorld);
+    h.p.copy(h.anchor).applyMatrix4(h.o.matrixWorld);
     const d = h.p.distanceTo(cam.position), v = h.p.project(cam);
     const ok = v.z >= -1 && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && d > 0.15;
     if (h.el.hidden === ok) h.el.hidden = !ok;
@@ -548,7 +554,7 @@ function syncUrl() {
   history.replaceState(null, '', u);
 }
 function snapshot() {
-  frame(); renderer.domElement.toBlob(b => { if (!b) { toast('Gambar tidak dapat disimpan. Cuba lagi.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${CAT.model.id}-${V.key}-${(api.colour || '').replace(/\s/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+  quality.finish();frame(); renderer.domElement.toBlob(b => { if (!b) { toast('Gambar tidak dapat disimpan. Cuba lagi.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${CAT.model.id}-${V.key}-${(api.colour || '').replace(/\s/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
 }
 
 // ---------- reset
@@ -625,6 +631,7 @@ async function loadVariant(key, opts = {}) {
     if (keepCam && prevCam !== 'free' && prevCam !== 'chase' && !man.cameras.includes(prevCam)) useCamera(api.mode === 'int' ? 'driver' : 'free');
     else useCamera(keepCam ? prevCam : (opts.cam || 'free'));
     if (poseDirty) { mixer.update(0); poseDirty = false; }
+    updateWorld(true);
     // Let the progress message paint before the initial GPU shader compilation.
     await new Promise(resolve => setTimeout(resolve, 0));
     if (renderer.compileAsync) { let timer; try { await Promise.race([renderer.compileAsync(scene, cam), new Promise(resolve => { timer = setTimeout(resolve, 1800); })]); } catch {} finally { clearTimeout(timer); } }
@@ -638,7 +645,7 @@ async function loadVariant(key, opts = {}) {
   }
 }
 
-function frame() { if (!mixer || contextLost) return 0; if (poseDirty) { mixer.update(0); poseDirty = false; } if (lightDirty) applyLights(blinkPhase()); if (api.follow) followCam(); else if (!cameraMotion) orbit.update(0); cam.updateMatrixWorld(); placeHotspots(); renderer.render(scene, cam); return renderer.info.render.triangles; }
+function frame() { if (!mixer || contextLost) return 0; if (poseDirty) { mixer.update(0); poseDirty = false; } if (lightDirty) applyLights(blinkPhase()); if (api.follow) followCam(); else if (!cameraMotion) orbit.update(0); cam.updateMatrixWorld(); updateWorld(true); view.classList.remove('orbit-moving'); placeHotspots(); renderer.render(scene, cam); return renderer.info.render.triangles; }
 
 function useModel(id) {
   const m = CATALL.models.find(x => x.id === id) || CATALL.models[0];
@@ -681,7 +688,7 @@ async function main() {
     const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y), quick = performance.now() - downAt.t < 450; downAt = null;
     if (moved < 6 && quick) setHoverEngaged(!hoverOn);
   });
-  renderer.domElement.addEventListener('pointerleave', () => { hoverRef = null; });
+  renderer.domElement.addEventListener('pointerleave', () => { hoverRef = null; pendingHover=null; });
   addEventListener('keydown', e => { if (e.code === 'Escape' && hoverOn) setHoverEngaged(false); });
   $('alllights').onclick = () => allLights();
   $('drivebtn').onclick = $('drive2').onclick = () => setDrive(!D.on);
@@ -707,7 +714,7 @@ async function main() {
   addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) D.input[k] = false; if (e.code === 'KeyH') hornHeld.key = false; if(k||e.code==='KeyH')requestFrame(); });
   const releaseInputs = releaseDriveControls;
   addEventListener('blur', releaseInputs);
-  document.addEventListener('visibilitychange', () => { releaseInputs(); stopFrames();quality.sample(performance.now(),false);if(document.hidden){AU.update({ready:false,v:0,thr:0,engine:false,rpm:0,horn:false});AU.suspend();}else{if(D.on||D.engineForced||['turn_l','turn_r','hazard'].some(k=>(api.values[k]??0)>=.5))AU.init();invalidate();} });
+  document.addEventListener('visibilitychange', () => { releaseInputs(); stopFrames();draggingOrbit=false;pendingHover=null;orbit.dampingFactor=.23;quality.sample(performance.now(),false);if(document.hidden){AU.update({ready:false,v:0,thr:0,engine:false,rpm:0,horn:false});AU.suspend();}else{if(D.on||D.engineForced||['turn_l','turn_r','hazard'].some(k=>(api.values[k]??0)>=.5))AU.init();invalidate();} });
   if (Q.get('env') === 'luar') setEnv('luar');
   $('m_ext').onclick = () => setMode('ext'); $('m_int').onclick = () => setMode('int');
   $('night').onclick = () => setNight(!night);
@@ -746,10 +753,19 @@ function loop(now) {
     if(poseDirty){mixer.update(0);poseDirty=false;}
     if(lightDirty)applyLights(b);
     AU.update({ready:D.on,v:D.v,thr:D.thr,engine:D.engine,rpm:D.rpm,horn:hornOn()});
+    if(pendingHover){const p=pendingHover;pendingHover=null;setOrbitAngles(p.az,p.pol);active=true;}
     if(api.follow&&root){if(dirty||active)followCam();}
     else if(cameraMotion){const m=cameraMotion,t=Math.min(1,Math.max(0,(now-m.time)/420)),e=t*t*(3-2*t);orbit.target.copy(m.target).lerp(m.dest,e);camSphere.set(THREE.MathUtils.lerp(m.start.radius,m.end.radius,e),THREE.MathUtils.lerp(m.start.phi,m.end.phi,e),THREE.MathUtils.lerp(m.start.theta,m.end.theta,e));cam.position.copy(orbit.target).add(camOffset.setFromSpherical(camSphere));cam.fov=THREE.MathUtils.lerp(m.fov,m.endFov,e);cam.updateProjectionMatrix();cam.lookAt(orbit.target);active=true;if(t>=1)cameraMotion=null;}
     else active=orbit.update(dt)||active;
-    if(dirty||active){quality.sample(now,active||Math.abs(D.v)>.02);cam.updateMatrixWorld();placeHotspots();renderer.render(scene,cam);renderCount++;dirty=false;}else quality.sample(now,false);
+    if(dirty||active){
+      const cameraMoving=active||orbit.autoRotate||now-orbitStamp<85||Math.abs(D.v)>.02;
+      quality.sample(now,cameraMoving);cam.updateMatrixWorld();updateWorld();
+      // Do not project and reposition every DOM hotspot on every drag frame.
+      const hideHotspots=quality.moving&&(draggingOrbit||!orbit.autoRotate||D.on);
+      view.classList.toggle('orbit-moving',hideHotspots);
+      if(!hideHotspots)placeHotspots();
+      renderer.render(scene,cam);renderCount++;dirty=false;
+    }else quality.sample(now,false);
   }finally{inFrame=false;}
   const moving=D.on&&(Math.abs(D.v)>.02||Object.values(D.input).some(Boolean)||Math.abs(D.steer)>.002);
   const soundActive=D.on||D.engineForced||D.rpm>1||hornOn()||signals;

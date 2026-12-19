@@ -303,15 +303,17 @@ export function createExplorer({THREE,root,camera,controls,stage,requestRender,o
     if(viewLabels[next])message(viewLabels[next]+": anda duduk di tempat duduk ini. Seret jari kiri/kanan/atas/bawah untuk menoleh.");
     else message("Kembali ke pandangan luar kereta 360°.");
   }
+  let panelsMoved=false;
   function tick(now){
+    panelsMoved=false;
     if(destroyed)return false;
     const dt=lastFrame?Math.min(50,Math.max(0,now-lastFrame)):16;lastFrame=now;
     let active=false;
     for(const rig of rigs.values()){
-      const diff=rig.target-rig.value;
+      const previous=rig.value,diff=rig.target-rig.value;
       if(Math.abs(diff)<.0009){rig.value=rig.target;}
       else{rig.value+=diff*(1-Math.exp(-dt*.014));active=true;}
-      rig.pivot.quaternion.setFromAxisAngle(rig.axis,rig.opening*rig.angle*rig.value);
+      if(rig.value!==previous){rig.pivot.quaternion.setFromAxisAngle(rig.axis,rig.opening*rig.angle*rig.value);panelsMoved=true;}
     }
     if(tween){
       const progress=Math.min(1,Math.max(0,(now-tween.start)/tween.duration));
@@ -384,6 +386,7 @@ export function createExplorer({THREE,root,camera,controls,stage,requestRender,o
   else message("Pintu membuka keluar. Pilih Pemandu, Penumpang Depan atau tempat duduk Belakang untuk POV boleh menoleh 360°.");
   return {
     tick,setView,
+    get panelsMoved(){return panelsMoved},
     get mode(){return view},
     get transitioning(){return !!tween},
     destroy(){
