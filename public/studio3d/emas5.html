@@ -220,7 +220,7 @@
     }
     function init3D(){
       if(renderer)return true;
-      try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance",preserveDrawingBuffer:false});}catch(e){status("Peranti tidak menyokong WebGL: "+e.message,"error");showEmpty("WebGL tidak tersedia","Gunakan pelayar yang menyokong grafik 3D.");return false;}
+      try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance",preserveDrawingBuffer:false});}catch(e){try{renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:"default",preserveDrawingBuffer:false});}catch{status("Peranti tidak menyokong WebGL: "+e.message,"error");showEmpty("WebGL tidak tersedia","Gunakan pelayar yang menyokong grafik 3D.");return false;}}
       quality=createRenderQuality(renderer,stage,queueFrame);quality.resize();
       $("quality").addEventListener("change",e=>{quality.setMode(e.target.value);queueFrame()});
       renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();contextLost=true;showEmpty("Grafik 3D terhenti","Tekan Muat semula 3D untuk cuba lagi.");$("retry-3d").hidden=false;});

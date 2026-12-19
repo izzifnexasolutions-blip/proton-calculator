@@ -27,7 +27,11 @@ let dirty = true, poseDirty = false, lightDirty = false, contextLost = false, ca
 const invalidate = () => { dirty = true; };
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }); }
-catch (e) { $('loadname').textContent = 'Grafik 3D tidak tersedia'; $('progtxt').textContent = 'Cuba pelayar atau peranti yang menyokong WebGL 2.'; $('loadback').hidden = false; throw e; }
+catch (e) {
+  // Some integrated GPUs reject the antialias/high-performance context. Retry once with simpler settings.
+  try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'default', preserveDrawingBuffer: false }); }
+  catch { $('loadname').textContent = 'Grafik 3D tidak tersedia'; $('progtxt').textContent = 'Cuba pelayar atau peranti yang menyokong WebGL 2.'; $('loadback').hidden = false; throw e; }
+}
 const quality = createRenderQuality(renderer, view, invalidate);
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; $('panel').inert = true; $('loader').hidden = false; $('loader').style.opacity = 1; $('loadname').textContent = 'Grafik 3D terhenti'; $('progtxt').textContent = 'Tekan muat semula untuk pulihkan paparan.'; $('retry').hidden = false; $('retry').onclick = () => location.reload(); $('loadback').hidden = false; });
 renderer.domElement.addEventListener('webglcontextrestored', () => { location.reload(); });
@@ -280,7 +284,7 @@ function holdBtn(el, on, off) {
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 const tyreCirc = () => 2 * Math.PI * (V?.tyreRadius || 0.355);
-let lastBlink = false;
+let lastBlink = false, lastHud = 0;
 function simStep(dt) {
   const r = driveStep(D, dt);
   if (r.dist || r.dyaw) {
@@ -296,9 +300,13 @@ function simStep(dt) {
   if (D.on) {
     if (hasSw('brake') && ((api.values.brake ?? 0) >= .5) !== r.braking) setSwitch('brake', r.braking ? 1 : 0);
     if (hasSw('reverse') && ((api.values.reverse ?? 0) >= .5) !== r.reversing) setSwitch('reverse', r.reversing ? 1 : 0);
-    $('spd').textContent = Math.round(Math.abs(D.v) * 3.6); $('gear').textContent = D.gear;
-    $('src').textContent = D.engine ? (Math.abs(D.v) > 0.3 ? 'HIBRID' : 'ENJIN') : 'EV';
-    $('rpm').textContent = D.engine ? Math.round(D.rpm / 50) * 50 + ' rpm' : 'motor elektrik';
+    const now = performance.now();
+    if (now - lastHud >= 50) {
+      lastHud = now;
+      for (const [id, value] of Object.entries({spd: Math.round(Math.abs(D.v) * 3.6), gear: D.gear, src: D.engine ? (Math.abs(D.v) > .3 ? 'HIBRID' : 'ENJIN') : 'EV', rpm: D.engine ? Math.round(D.rpm / 50) * 50 + ' rpm' : 'motor elektrik'})) {
+        const el = $(id); if (el.textContent !== String(value)) el.textContent = value;
+      }
+    }
   }
 }
 
@@ -486,6 +494,10 @@ function disposeRoot() {
 async function loadVariant(key, opts = {}) {
   const nv = CAT.variants.find(v => v.key === key || String(v.calcIndex) === String(key)) || CAT.variants[CAT.variants.length - 1];
   if (api.loading || contextLost || (api.ready && V === nv)) return;
+  // Both EV variants share the same GLB and manifest; reuse the loaded GPU resources.
+  if (api.ready && root && V?.glb === nv.glb && V?.manifest === nv.manifest && V?.pagesDir === nv.pagesDir && V?.yawFix === nv.yawFix) {
+    V = nv; api.variant = nv.key; buildSpec(); buildHotspots(); showFinance(); syncUrl(); invalidate(); return;
+  }
   if (D.on) setDrive(false); cancelCameraMotion(); api.loading = true; api.ready = false;
   $('panel').inert = true; $('retry').hidden = true; $('loadback').hidden = true; $('progtxt').textContent = 'Menyambung…';
   const keepCam = opts.keepCam && api.camera; const prevCam = api.camera;

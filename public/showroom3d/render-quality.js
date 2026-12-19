@@ -23,9 +23,9 @@ export function createRenderQuality(renderer, host, changed = () => {}) {
   function sample(now, active) {
     if (!active || mode !== 'auto' || document.hidden) { last = 0; samples = []; return; }
     const dt = now - last; last = now;
-    if (dt <= 0 || dt > 120) { samples = []; return; }
+    if (dt <= 0 || dt > 350) { samples = []; return; }
     samples.push(dt);
-    if (samples.length < 60) return;
+    if (samples.length < 40) return;
     const average = samples.reduce((a,b) => a+b,0) / samples.length; samples = [];
     const { cap, floor } = limits();
     automatic = Math.min(cap, Math.max(floor, Math.min(automatic, cap) + (average > 24 ? -.15 : average < 18 ? .1 : 0)));
